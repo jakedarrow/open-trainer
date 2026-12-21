@@ -38,8 +38,10 @@ from trainer.running_workout_delivery import (
     MAX_RUNS,
     MAX_WINDOW_DAYS,
     RunningPlanError,
+    validate_alert,
     validate_document,
     validate_pace_limit,
+    validate_pacer,
 )
 from trainer.trainer_metrics import digest
 
@@ -54,18 +56,27 @@ SET_TYPES = {"normal", "warmup", "dropset", "failure"}
 WATCH_FIELDS = (
     "title",
     "scheduled_at",
+    "location",
     "warmup_seconds",
     "cooldown_seconds",
+    "warmup_alert",
+    "cooldown_alert",
     "instructions",
     "condition",
     "intervals",
+    "pacer",
 )
 WATCH_DEFAULTS = (
+    "location",
     "warmup_seconds",
     "cooldown_seconds",
+    "warmup_alert",
+    "cooldown_alert",
     "instructions",
     "condition",
     "work_pace_limit",
+    "work_alert",
+    "recovery_alert",
 )
 HEVY_BASE_URL = "https://api.hevyapp.com/v1"
 
@@ -479,19 +490,14 @@ def _local_date(workout):
 
 
 def watch_workout(session, spec, defaults, workout_id):
-    merged = {k: v for k, v in defaults.items() if k != "work_pace_limit"}
+    merged = {
+        k: v
+        for k, v in defaults.items()
+        if k not in ("work_pace_limit", "work_alert", "recovery_alert")
+    }
     merged.update(spec)
     if set(spec) - set(WATCH_FIELDS):
         raise ValueError("unknown_watch_field")
-    pace = defaults.get("work_pace_limit")
-    intervals = []
-    for iv in merged["intervals"]:
-        iv = dict(iv)
-        if "work_pace_limit" not in iv and pace:
-            iv["work_pace_limit"] = dict(pace)
-        if iv.get("work_pace_limit") is None:
-            iv.pop("work_pace_limit", None)
-        intervals.append(iv)
     scheduled = merged.get("scheduled_at")
     if not scheduled:
         start = session["event"]["start"]
@@ -503,7 +509,44 @@ def watch_workout(session, spec, defaults, workout_id):
     title = merged.get("title") or session["event"]["summary"]
     if title.startswith("PT - "):
         title = title[5:]
-    return dict(
+    if merged.get("pacer") is not None:
+        out = dict(
+            id=workout_id,
+            title=title,
+            scheduled_at=scheduled,
+            timezone=session["zone"],
+            warmup_seconds=0,
+            cooldown_seconds=0,
+            instructions=merged["instructions"],
+            condition=merged["condition"],
+            intervals=[],
+            pacer=dict(merged["pacer"]),
+        )
+        if merged.get("location") is not None:
+            out["location"] = merged["location"]
+        return out
+
+    pace = defaults.get("work_pace_limit")
+    default_work_alert = defaults.get("work_alert")
+    default_recovery_alert = defaults.get("recovery_alert")
+    intervals = []
+    for iv in merged["intervals"]:
+        iv = dict(iv)
+        if "work_pace_limit" not in iv and "work_alert" not in iv and pace:
+            iv["work_pace_limit"] = dict(pace)
+        if "work_alert" not in iv and default_work_alert:
+            iv["work_alert"] = dict(default_work_alert)
+        if (
+            "recovery_alert" not in iv
+            and default_recovery_alert
+            and iv.get("recovery_seconds", 0) > 0
+        ):
+            iv["recovery_alert"] = dict(default_recovery_alert)
+        for opt in ("work_pace_limit", "work_alert", "recovery_alert"):
+            if iv.get(opt) is None:
+                iv.pop(opt, None)
+        intervals.append(iv)
+    out = dict(
         id=workout_id,
         title=title,
         scheduled_at=scheduled,
@@ -514,6 +557,12 @@ def watch_workout(session, spec, defaults, workout_id):
         condition=merged["condition"],
         intervals=intervals,
     )
+    if merged.get("location") is not None:
+        out["location"] = merged["location"]
+    for step_alert in ("warmup_alert", "cooldown_alert"):
+        if merged.get(step_alert) is not None:
+            out[step_alert] = dict(merged[step_alert])
+    return out
 
 
 def check_watch_document(doc, target_start, target_end):
@@ -773,6 +822,13 @@ def _build_plan(state, plan, athlete, now, catalog, library):
             validate_pace_limit(defaults["work_pace_limit"])
         except ValueError:
             problems.append("invalid_pace_limit:defaults")
+    default_loc = defaults.get("location", "outdoor")
+    for key in ("work_alert", "recovery_alert", "warmup_alert", "cooldown_alert"):
+        if defaults.get(key) is not None:
+            try:
+                validate_alert(defaults[key], location=default_loc)
+            except ValueError:
+                problems.append(f"invalid_{key}:defaults")
     workouts, watch_sessions, watch_origins = [], {}, {}
     window_ok = (end - start).days + 1 <= MAX_WINDOW_DAYS
     for sid, s in by_sid.items():
@@ -792,12 +848,30 @@ def _build_plan(state, plan, athlete, now, catalog, library):
             except (KeyError, TypeError, ValueError, AttributeError):
                 problems.append(f"invalid_watch_run:{sid}")
                 continue
+            if w.get("pacer") is not None:
+                try:
+                    validate_pacer(w["pacer"])
+                except ValueError:
+                    problems.append(f"invalid_pacer:{sid}")
+            w_loc = w.get("location", "outdoor")
+            for step_alert in ("warmup_alert", "cooldown_alert"):
+                if step_alert in w:
+                    try:
+                        validate_alert(w[step_alert], location=w_loc)
+                    except ValueError:
+                        problems.append(f"invalid_{step_alert}:{sid}")
             for iv in w["intervals"]:
                 if isinstance(iv, dict) and "work_pace_limit" in iv:
                     try:
                         validate_pace_limit(iv["work_pace_limit"])
                     except ValueError:
                         problems.append(f"invalid_pace_limit:{sid}")
+                for iv_alert in ("work_alert", "recovery_alert"):
+                    if isinstance(iv, dict) and iv_alert in iv:
+                        try:
+                            validate_alert(iv[iv_alert], location=w_loc)
+                        except ValueError:
+                            problems.append(f"invalid_{iv_alert}:{sid}")
             origin = "planned"
         elif sid in prior_runs:
             w = copy.deepcopy(prior_runs[sid])

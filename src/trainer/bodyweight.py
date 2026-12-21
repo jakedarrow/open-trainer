@@ -567,11 +567,12 @@ def weight_records(c, athlete, today, first, state):
         day = date.fromisoformat(key)
         if first <= day <= today:
             other = records.get(day)
-            # An explicit Discord weigh-in wins; a same-day HealthKit value stays visible.
+            # An explicit manual weigh-in (Discord or OpenTrainer app) wins; a same-day HealthKit value stays visible.
+            source = entry.get("source") or "discord"
             records[day] = {
-                "source": "discord",
+                "source": source,
                 "weight_kg": entry["weight_kg"],
-                "evidence_ref": "weight:discord:" + entry["message_id"],
+                "evidence_ref": f"weight:{source}:" + entry["message_id"],
                 "recorded_at": entry.get("recorded_at"),
                 "value_entered": entry.get("value_entered"),
                 "unit_entered": entry.get("unit_entered"),
