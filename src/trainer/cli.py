@@ -76,6 +76,10 @@ COMMANDS = {
         "trainer.commands.selfcheck",
         "Check package imports, settings and database compatibility",
     ),
+    "pair": (
+        "trainer.commands.pair",
+        "Generate a device token, server hash, and QR code for OpenTrainer on iPhone",
+    ),
 }
 
 # Commands with no argument parser of their own, and what they take. `ingest` would

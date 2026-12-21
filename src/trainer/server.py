@@ -23,7 +23,7 @@ from trainer.cloud_ingestion import ExportError, validate_exports
 from trainer.db import Database, SyncRunRepository
 from trainer.sync_service import SyncService
 from trainer.running_workout_delivery import read_running_workouts
-from trainer import migrate, settings
+from trainer import migrate, mobile_api, settings
 
 logging.getLogger("sync_service").disabled = True
 
@@ -220,8 +220,13 @@ def create_app(db=None, token_hash=None, athlete=None):
                 database = database or Database(os.environ["DATABASE_URL"])
                 migrate.check(database)
             elif (path, method) not in {
+                ("/v1/status", "GET"),
                 ("/v1/health/batches", "POST"),
                 ("/v1/training/running-workouts", "GET"),
+                ("/v1/training/week", "GET"),
+                ("/v1/checkins/pending", "GET"),
+                ("/v1/checkins/reply", "POST"),
+                ("/v1/bodyweight", "POST"),
             }:
                 raise UploadError(404, "not_found")
             else:
@@ -243,10 +248,19 @@ def create_app(db=None, token_hash=None, athlete=None):
                 if method == "GET":
                     database = database or Database(os.environ["DATABASE_URL"])
                     migrate.check(database)
-                    payload = read_running_workouts(
-                        database,
-                        athlete or upload_athlete(),
-                    )
+                    target_athlete = athlete or upload_athlete()
+                    if path == "/v1/status":
+                        payload = mobile_api.read_status(database, target_athlete)
+                    elif path == "/v1/training/week":
+                        payload = mobile_api.read_approved_week(
+                            database, target_athlete
+                        )
+                    elif path == "/v1/checkins/pending":
+                        payload = mobile_api.read_pending_checkins(
+                            database, target_athlete
+                        )
+                    else:
+                        payload = read_running_workouts(database, target_athlete)
                 else:
                     if (
                         environ.get("CONTENT_TYPE", "").split(";")[0]
@@ -257,20 +271,34 @@ def create_app(db=None, token_hash=None, athlete=None):
                         length = int(environ.get("CONTENT_LENGTH", ""))
                     except ValueError:
                         raise UploadError(411, "length_required") from None
-                    if length <= 0 or length > MAX_BODY:
+                    max_len = (
+                        MAX_BODY
+                        if path == "/v1/health/batches"
+                        else mobile_api.MAX_CHECKIN_BODY
+                        if path == "/v1/checkins/reply"
+                        else mobile_api.MAX_BODYWEIGHT_BODY
+                    )
+                    if length <= 0 or length > max_len:
                         raise UploadError(413, "batch_too_large")
                     body = environ["wsgi.input"].read(length)
                     if len(body) != length:
                         raise UploadError(400, "incomplete_body")
-                    importing = True
+                    # Only health uploads record a failed apple_health sync run.
+                    importing = path == "/v1/health/batches"
                     database = database or Database(os.environ["DATABASE_URL"])
                     migrate.check(database)
-                    payload = import_batch(
-                        database,
-                        athlete or upload_athlete(),
-                        body,
-                    )
-        except UploadError as exc:
+                    target_athlete = athlete or upload_athlete()
+                    if path == "/v1/health/batches":
+                        payload = import_batch(database, target_athlete, body)
+                    elif path == "/v1/checkins/reply":
+                        payload = mobile_api.record_checkin_reply(
+                            database, target_athlete, body
+                        )
+                    else:
+                        payload = mobile_api.record_bodyweight(
+                            database, target_athlete, body
+                        )
+        except (UploadError, mobile_api.MobileAPIError) as exc:
             status, payload = exc.status, {"status": "failed", "error": exc.code}
         except settings.SettingsError as exc:
             # The message names the missing or bad setting; it holds no secrets.

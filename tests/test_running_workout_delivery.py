@@ -194,3 +194,90 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(status, 503)
         self.assertEqual(payload["error"], "service_unavailable")
         self.assertEqual(db.get_cursor.call_count, 1)
+
+    def test_all_apple_watch_running_alerts_round_trip_and_respect_location(self):
+        valid_alerts = [
+            {
+                "type": "pace_range",
+                "fastest_seconds_per_mile": 540,
+                "slowest_seconds_per_mile": 600,
+                "metric": "average",
+            },
+            {
+                "type": "pace_threshold",
+                "seconds_per_mile": 510,
+                "metric": "current",
+            },
+            {"type": "heart_rate_zone", "zone": 2},
+            {"type": "heart_rate_range", "min_bpm": 135, "max_bpm": 150},
+            {
+                "type": "power_range",
+                "min_watts": 220,
+                "max_watts": 260,
+                "metric": "average",
+            },
+            {"type": "power_threshold", "watts": 250, "metric": "current"},
+            {"type": "cadence_range", "min_spm": 170, "max_spm": 182},
+            {"type": "cadence_threshold", "spm": 176},
+        ]
+        for alert in valid_alerts:
+            document, approval = fixture()
+            document["workouts"][0]["warmup_alert"] = {
+                "type": "heart_rate_zone",
+                "zone": 1,
+            }
+            document["workouts"][0]["cooldown_alert"] = {
+                "type": "heart_rate_range",
+                "min_bpm": 100,
+                "max_bpm": 130,
+            }
+            document["workouts"][0]["intervals"][0]["work_alert"] = alert
+            document["workouts"][0]["intervals"][0]["recovery_alert"] = {
+                "type": "heart_rate_zone",
+                "zone": 1,
+            }
+            out = validate_document(document, approval)
+            self.assertEqual(out["workouts"][0]["intervals"][0]["work_alert"], alert)
+
+        # Indoor treadmill runs accept HR & pace alerts, but reject outdoor-only power/cadence alerts.
+        for outdoor_only in (
+            {"type": "power_range", "min_watts": 220, "max_watts": 260},
+            {"type": "power_threshold", "watts": 250},
+            {"type": "cadence_range", "min_spm": 170, "max_spm": 180},
+            {"type": "cadence_threshold", "spm": 175},
+        ):
+            document, approval = fixture()
+            document["workouts"][0]["location"] = "indoor"
+            document["workouts"][0]["intervals"][0]["work_alert"] = outdoor_only
+            with self.assertRaises(RunningPlanError):
+                validate_document(document, approval)
+
+        # Indoor HR zone succeeds
+        document, approval = fixture()
+        document["workouts"][0]["location"] = "indoor"
+        document["workouts"][0]["intervals"][0]["work_alert"] = {
+            "type": "heart_rate_zone",
+            "zone": 2,
+        }
+        self.assertEqual(
+            validate_document(document, approval)["workouts"][0]["location"], "indoor"
+        )
+
+    def test_pacer_workout_contract_round_trips(self):
+        document, approval = fixture()
+        document["workouts"][0].update(
+            warmup_seconds=0,
+            cooldown_seconds=0,
+            intervals=[],
+            pacer={"distance_meters": 5000.0, "target_seconds": 1440},
+        )
+        out = validate_document(document, approval)
+        self.assertEqual(
+            out["workouts"][0]["pacer"],
+            {"distance_meters": 5000.0, "target_seconds": 1440},
+        )
+        # Pacer cannot mix with intervals
+        bad = deepcopy(document)
+        bad["workouts"][0]["warmup_seconds"] = 300
+        with self.assertRaises(RunningPlanError):
+            validate_document(bad, approval)
