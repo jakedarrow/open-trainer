@@ -1,0 +1,3984 @@
+{
+  "ex_barbell_deadlift": {
+    "hevy_name": "Deadlift (Barbell)",
+    "aliases": [
+      "Barbell Deadlift",
+      "Deadlift"
+    ],
+    "modality": "strength",
+    "movement_pattern": "hip_hinge",
+    "primary_muscles": [
+      "glutes",
+      "hamstrings",
+      "lower_back"
+    ],
+    "joint_stress_points": [
+      "lower_back",
+      "sacroiliac_joint"
+    ],
+    "equipment": "barbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "high",
+    "skill_demand": "high",
+    "valsalva_risk": "high",
+    "high_intra_thoracic_pressure": true,
+    "vocal_safety_cue": "Open glottis — exhale continuously on concentric drive (never hold breath against closed throat).",
+    "tier_actions": {
+      "tier_1_cue": "Pull slack out of bar before lifting and engage lats to protect lower back.",
+      "tier_2_load_scale": 0.75,
+      "tier_3_swap": {
+        "exercise_id": "ex_romanian_deadlift_db",
+        "name": "Dumbbell Romanian Deadlift",
+        "load_scale": 0.7,
+        "reason": "Allows dumbbells to travel along side legs, shortening moment arm on spine."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_sled_push",
+        "name": "Sled Push / Heavy Sled Drag",
+        "load_scale": 1.0,
+        "reason": "Train posterior chain power drive without spinal flexion or axial strain."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "high",
+      "torso_support": false,
+      "lumbar_shear_moment": "high",
+      "knee_shear_vector": "low",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_heavy"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [],
+      "target_pathologies": []
+    },
+    "rom_variants": [
+      {
+        "variant_id": "var_block_pull",
+        "name": "Block Pull (from 4-inch blocks)",
+        "equipment": "blocks",
+        "clinical_rationale": "Elevates start position to mid-shin, reducing lumbar flexion moment arm by ~30% for athletes with hip/lumbar mobility restrictions."
+      },
+      {
+        "variant_id": "var_trap_bar_high_handle",
+        "name": "Trap Bar Deadlift (High Handles)",
+        "equipment": "trap_bar",
+        "clinical_rationale": "Aligns load directly with the athlete center of gravity, shifting stress from lumbar erectors to quads and glutes."
+      }
+    ]
+  },
+  "ex_barbell_squat": {
+    "hevy_name": "Squat (Barbell)",
+    "aliases": [
+      "Barbell Squat",
+      "Squat",
+      "Back Squat (Barbell)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "bilateral_knee_dominant",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes"
+    ],
+    "joint_stress_points": [
+      "knee_patellar",
+      "lower_back"
+    ],
+    "equipment": "barbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "high",
+    "skill_demand": "high",
+    "valsalva_risk": "high",
+    "high_intra_thoracic_pressure": true,
+    "vocal_safety_cue": "Open glottis — exhale continuously on concentric drive (never hold breath against closed throat).",
+    "tier_actions": {
+      "tier_1_cue": "Widen stance slightly and turn toes out 15 degrees to open hip space.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_leg_press",
+        "name": "Leg Press (Machine)",
+        "load_scale": 0.85,
+        "reason": "Removes spinal axial loading while keeping knee flexion stimulus."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_sled_push",
+        "name": "Sled Push",
+        "load_scale": 1.0,
+        "reason": "Low-impact, concentric-only leg drive to prevent spinal compression and knee shear."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "high",
+      "torso_support": false,
+      "lumbar_shear_moment": "moderate",
+      "knee_shear_vector": "high_deep_flexion",
+      "shoulder_anterior_strain": "low",
+      "contraction_profile": "eccentric_heavy"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [],
+      "target_pathologies": []
+    },
+    "rom_variants": [
+      {
+        "variant_id": "var_box_squat",
+        "name": "Box Squat (to Parallel)",
+        "equipment": "box_bench",
+        "clinical_rationale": "Enforces a vertical shin angle and pauses kinetic momentum, transferring load into hips and reducing peak patellar tendon shear."
+      },
+      {
+        "variant_id": "var_pin_squat",
+        "name": "Pin Squat (from Safety Pins)",
+        "equipment": "power_rack_pins",
+        "clinical_rationale": "Eliminates stretch-shortening cycle bounce at bottom turnaround, protecting lumbar spine and knee ligaments."
+      }
+    ]
+  },
+  "ex_bench_press": {
+    "hevy_name": "Bench Press (Barbell)",
+    "aliases": [
+      "Barbell Bench Press",
+      "Bench Press"
+    ],
+    "modality": "strength",
+    "movement_pattern": "horizontal_push",
+    "primary_muscles": [
+      "chest",
+      "anterior_deltoid",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior",
+      "wrist"
+    ],
+    "equipment": "barbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "high",
+    "high_intra_thoracic_pressure": true,
+    "vocal_safety_cue": "Open glottis — exhale continuously on concentric drive (never hold breath against closed throat).",
+    "tier_actions": {
+      "tier_1_cue": "Tuck elbows to a 45-degree angle relative to torso and retract scapula tightly.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_db_bench_press",
+        "name": "Neutral-Grip Dumbbell Bench Press",
+        "load_scale": 0.85,
+        "reason": "Allows natural wrist rotation and reduces anterior shoulder capsule strain."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_chest_fly_machine",
+        "name": "Seated Machine Chest Fly",
+        "load_scale": 0.7,
+        "reason": "Isolates pec fibers without heavy shoulder joint compression or tricep load."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "near_zero",
+      "shoulder_anterior_strain": "high",
+      "contraction_profile": "eccentric_heavy"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [],
+      "target_pathologies": []
+    },
+    "rom_variants": [
+      {
+        "variant_id": "var_floor_press",
+        "name": "Barbell Floor Press",
+        "equipment": "barbell",
+        "clinical_rationale": "Limits elbow descent to floor level, eliminating the bottom 2-3 inches of anterior shoulder capsule hyperextension under load."
+      },
+      {
+        "variant_id": "var_football_bar_bench",
+        "name": "Swiss / Football Bar Bench Press",
+        "equipment": "specialty_bar",
+        "clinical_rationale": "Neutral multi-grip relieves subacromial impingement and internal rotation torque on the rotator cuff."
+      }
+    ]
+  },
+  "ex_bulgarian_split_squat": {
+    "hevy_name": "Bulgarian Split Squat (Dumbbell)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "single_leg_knee_dominant",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes"
+    ],
+    "joint_stress_points": [
+      "knee_patellar",
+      "hip_flexor"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "high",
+    "high_intra_thoracic_pressure": true,
+    "vocal_safety_cue": "Open glottis — exhale continuously on concentric drive (never hold breath against closed throat).",
+    "tier_actions": {
+      "tier_1_cue": "Lean torso forward 15 degrees and step front foot out slightly to keep shin vertical.",
+      "tier_2_load_scale": 0.75,
+      "tier_3_swap": {
+        "exercise_id": "ex_reverse_lunge",
+        "name": "Dumbbell Reverse Lunge",
+        "load_scale": 0.8,
+        "reason": "Keeps rear foot on ground to eliminate patellar stretch while preserving single-leg strength."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_sled_drag",
+        "name": "Backward Sled Drag",
+        "load_scale": 1.0,
+        "reason": "Concentric-only movement with near-zero joint shear stress for active recovery."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "low",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "high_deep_flexion",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_heavy"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [],
+      "target_pathologies": []
+    },
+    "rom_variants": [
+      {
+        "variant_id": "var_front_foot_elevated_split_squat",
+        "name": "Front-Foot Elevated Split Squat (Flat Rear Foot)",
+        "equipment": "slant_board_or_plate",
+        "clinical_rationale": "Keeps rear foot flat on the ground while elevating the front foot, eliminating rectus femoris hyperextension stretch on the rear knee."
+      }
+    ]
+  },
+  "ex_chest_fly_machine": {
+    "hevy_name": "Chest Fly (Machine)",
+    "aliases": [
+      "Seated Machine Chest Fly",
+      "Pec Deck Fly (Machine)",
+      "Butterfly (Pec Deck)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "horizontal_push_isolation",
+    "primary_muscles": [
+      "chest"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior",
+      "biceps_tendon"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "mid",
+    "stability": "machine",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale smoothly on concentric contraction without breath holding.",
+    "tier_actions": {
+      "tier_1_cue": "Maintain a slight soft bend in elbows; do not allow handles to pull hands behind shoulder plane.",
+      "tier_2_load_scale": 0.75,
+      "tier_3_swap": {
+        "exercise_id": "ex_cable_chest_fly",
+        "name": "Low-to-High Cable Fly",
+        "load_scale": 0.8,
+        "reason": "Reduces end-range shoulder stretch while keeping constant tension on chest."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_push_up",
+        "name": "Bodyweight Push-Up",
+        "load_scale": 1.0,
+        "reason": "Allows free scapular movement around ribcage to protect anterior shoulder."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "near_zero",
+      "shoulder_anterior_strain": "high",
+      "contraction_profile": "eccentric_moderate"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [],
+      "target_pathologies": []
+    }
+  },
+  "ex_overhead_press": {
+    "hevy_name": "Overhead Press (Barbell)",
+    "aliases": [
+      "Barbell Overhead Press",
+      "Overhead Press"
+    ],
+    "modality": "strength",
+    "movement_pattern": "vertical_push",
+    "primary_muscles": [
+      "anterior_deltoid",
+      "triceps",
+      "upper_chest"
+    ],
+    "joint_stress_points": [
+      "shoulder_ac_joint",
+      "lower_back"
+    ],
+    "equipment": "barbell",
+    "resistance_profile": "mid",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "high",
+    "valsalva_risk": "high",
+    "high_intra_thoracic_pressure": true,
+    "vocal_safety_cue": "Open glottis — exhale continuously on concentric drive (never hold breath against closed throat).",
+    "tier_actions": {
+      "tier_1_cue": "Squeeze glutes and core hard to avoid excessive lumbar arch at top.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_incline_dumbbell_press",
+        "name": "Incline Dumbbell Press (30 deg)",
+        "load_scale": 0.85,
+        "reason": "Decreases shoulder impingement angle by moving press plane forward."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_lateral_raise_db",
+        "name": "Dumbbell Lateral Raise",
+        "load_scale": 0.5,
+        "reason": "Isolates lateral deltoids without vertical overhead load on AC joint."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "high",
+      "torso_support": false,
+      "lumbar_shear_moment": "moderate",
+      "knee_shear_vector": "near_zero",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "eccentric_heavy"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [],
+      "target_pathologies": []
+    },
+    "rom_variants": [
+      {
+        "variant_id": "var_landmine_press",
+        "name": "Half-Kneeling Landmine Press",
+        "equipment": "landmine",
+        "clinical_rationale": "Angles pressing path along the scapular plane (~45 degrees) instead of true vertical, eliminating impingement under full overhead flexion."
+      }
+    ]
+  },
+  "ex_sled_drag": {
+    "hevy_name": "Sled Pull",
+    "aliases": [
+      "Sled Drag (Backward)",
+      "Backward Sled Drag",
+      "Backward sled drag (pull while walking backward)",
+      "Sled Pull / Drag"
+    ],
+    "modality": "conditioning",
+    "movement_pattern": "locomotion_active_recovery",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes",
+      "hamstrings"
+    ],
+    "joint_stress_points": [
+      "knee_patellar"
+    ],
+    "equipment": "other",
+    "resistance_profile": "even",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Maintain steady rhythmic breathing.",
+    "tier_actions": {
+      "tier_1_cue": "Maintain tall upright posture, toe-to-heel roll on backward walk.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_leg_extension_iso",
+        "name": "Leg Extension Machine (Isometric Hold)",
+        "load_scale": 0.6,
+        "reason": "Static quad loading at safe joint angles without dynamic friction."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_swimming_walking",
+        "name": "Pool Walking / Hydrotheraphy",
+        "load_scale": 0.0,
+        "reason": "Zero gravity environment to maintain leg circulation without weight bearing."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "near_zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_only"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [
+        "concentric_tissue_pumping",
+        "synovial_flushing",
+        "axial_decompression"
+      ],
+      "target_pathologies": [
+        "knee_patellofemoral",
+        "lumbar_spine"
+      ],
+      "clinical_prescription": {
+        "timing": "Pre-Workout Warm-Up or Post-Workout Finisher",
+        "timing_window": "pre_session_analgesic_primer",
+        "protocol": "5-10 minutes continuous backward walking",
+        "intensity": "Light resistance (30-50% bodyweight on sled or friction turf)",
+        "tempo": "Rhythmic, controlled cadence with full knee extension on each step",
+        "clinical_intent": "Pumps synovial fluid into avascular patellar cartilage and activates vastus medialis oblique (VMO) with zero eccentric tearing to lubricate patellar tendon before lifting.",
+        "pain_boundary_rule": "Traffic Light Green: Pain <= 2/10 acceptable during drag. Must return to baseline within 30 minutes; next-morning stiffness must not exceed 2/10.",
+        "progression_gate": "When 10 minutes continuous backward drag at 50% BW is achieved with 0/10 pain for 3 consecutive workouts, clear athlete for dynamic tempo squats."
+      }
+    }
+  },
+  "ex_sled_push": {
+    "hevy_name": "Sled Push",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "locomotion_conditioning",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes",
+      "calves"
+    ],
+    "joint_stress_points": [
+      "Achilles_tendon",
+      "toe_flexors"
+    ],
+    "equipment": "other",
+    "resistance_profile": "even",
+    "stability": "free",
+    "systemic_fatigue": "high",
+    "skill_demand": "low",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Maintain steady rhythmic breathing throughout leg drive.",
+    "tier_actions": {
+      "tier_1_cue": "Keep arms fully extended and push through mid-foot to heel.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_sled_drag",
+        "name": "Backward Sled Drag",
+        "load_scale": 0.9,
+        "reason": "Reverses motion to load quads isothermally without Achilles/ankle extension strain."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_cycling_indoor_spin",
+        "name": "Stationary Bike (Low Resistance)",
+        "load_scale": 0.5,
+        "reason": "Non-impact, smooth cycling for cardiovascular stimulus and lower limb blood flow."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "low",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "concentric_only"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [
+        "concentric_tissue_pumping",
+        "posterior_chain_drive"
+      ],
+      "target_pathologies": [
+        "knee_patellofemoral"
+      ],
+      "clinical_prescription": {
+        "timing": "Post-Workout Conditioning or Low-Impact Primary Drive",
+        "timing_window": "post_session_metabolic_flusher",
+        "protocol": "4-6 rounds x 25 yards with 90s rest",
+        "intensity": "Moderate to heavy resistance with upright / high handles",
+        "tempo": "Marching forward drive (no sprinting)",
+        "clinical_intent": "Develops concentric hip and knee extension power with zero eccentric DOMS or deceleration impact shock.",
+        "pain_boundary_rule": "Keep torso aligned and maintain neutral spine. Zero lumbar extension pain allowed.",
+        "progression_gate": "Safely bridges return-to-load for athletes recovering from hamstring or lumbar strains."
+      }
+    }
+  },
+  "ex_t_bar_row": {
+    "hevy_name": "T-Bar Row",
+    "aliases": [
+      "T Bar Row"
+    ],
+    "modality": "strength",
+    "movement_pattern": "horizontal_pull",
+    "primary_muscles": [
+      "lats",
+      "rhomboids",
+      "upper_back"
+    ],
+    "joint_stress_points": [
+      "lower_back",
+      "biceps_tendon"
+    ],
+    "equipment": "barbell",
+    "resistance_profile": "mid",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "high",
+    "high_intra_thoracic_pressure": true,
+    "vocal_safety_cue": "Open glottis — exhale continuously on concentric drive (never hold breath against closed throat).",
+    "tier_actions": {
+      "tier_1_cue": "Hinge hips further back and brace chest onto pad or keep core engaged.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_chest_supported_row",
+        "name": "Chest-Supported Machine Row",
+        "load_scale": 0.85,
+        "reason": "Eliminates lower back lumbar loading entirely while maintaining mid-back pull strength."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_seated_cable_row",
+        "name": "Seated Cable Row (Neutral Grip)",
+        "load_scale": 0.8,
+        "reason": "Smooth cable tension reduces sudden joint jerking and allows controlled scapular retraction."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "moderate",
+      "torso_support": false,
+      "lumbar_shear_moment": "high",
+      "knee_shear_vector": "low",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_heavy"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [],
+      "target_pathologies": []
+    },
+    "rom_variants": [
+      {
+        "variant_id": "var_chest_supported_incline_row",
+        "name": "Chest-Supported Incline Dumbbell Row",
+        "equipment": "adjustable_bench",
+        "clinical_rationale": "Provides rigid sternal support against an incline bench, completely eliminating spinal erector torque during mid-back rowing."
+      }
+    ]
+  },
+  "ex_lat_pulldown": {
+    "hevy_name": "Lat Pulldown (Cable)",
+    "aliases": [
+      "Lat Pulldown"
+    ],
+    "modality": "strength",
+    "movement_pattern": "vertical_pull",
+    "primary_muscles": [
+      "lats",
+      "biceps",
+      "upper_back"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior",
+      "elbow_tendon"
+    ],
+    "equipment": "cable",
+    "resistance_profile": "mid",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale smoothly on pull down towards collarbone.",
+    "tier_actions": {
+      "tier_1_cue": "Slight torso lean (10 deg), pull elbows down towards hips.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_seated_cable_row",
+        "name": "Seated Cable Row",
+        "load_scale": 0.85,
+        "reason": "Reduces overhead shoulder impingement angle."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_straight_arm_pulldown",
+        "name": "Straight-Arm Cable Pulldown",
+        "load_scale": 0.6,
+        "reason": "Isolates lats without elbow flexion or bicep strain."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "near_zero",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "eccentric_moderate"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [],
+      "target_pathologies": []
+    }
+  },
+  "ex_incline_dumbbell_press": {
+    "hevy_name": "Incline Bench Press (Dumbbell)",
+    "aliases": [
+      "Incline Dumbbell Press (30 deg)",
+      "Incline Dumbbell Press"
+    ],
+    "modality": "strength",
+    "movement_pattern": "incline_push",
+    "primary_muscles": [
+      "upper_chest",
+      "anterior_deltoid",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior",
+      "rotator_cuff"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale through pursed lips on upward press drive.",
+    "tier_actions": {
+      "tier_1_cue": "Set bench to 30 degrees and use neutral or semi-pronated grip.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_chest_fly_machine",
+        "name": "Pec Deck Fly (Machine)",
+        "load_scale": 0.7,
+        "reason": "Eliminates overhead pressing path while stimulating upper chest fibers."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_push_up",
+        "name": "Incline Hands-Elevated Push-Up",
+        "load_scale": 1.0,
+        "reason": "Closed kinetic chain push with low joint stress."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "near_zero",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "eccentric_heavy"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [],
+      "target_pathologies": []
+    }
+  },
+  "ex_cable_face_pull": {
+    "hevy_name": "Face Pull",
+    "aliases": [
+      "Face Pull (Cable)",
+      "Cable Face Pull"
+    ],
+    "modality": "strength",
+    "movement_pattern": "horizontal_pull_external_rotation",
+    "primary_muscles": [
+      "rear_deltoid",
+      "rotator_cuff",
+      "rhomboids"
+    ],
+    "joint_stress_points": [
+      "shoulder_posterior"
+    ],
+    "equipment": "cable",
+    "resistance_profile": "shortened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Steady continuous breathing on pull.",
+    "tier_actions": {
+      "tier_1_cue": "Pull rope towards bridge of nose while externally rotating thumbs back.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_band_pull_apart",
+        "name": "Resistance Band Pull-Apart",
+        "load_scale": 0.7,
+        "reason": "Elastic resistance reduces peak joint tension at end range."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_prone_y_raise",
+        "name": "Prone Y-T-W Scapular Raises",
+        "load_scale": 0.0,
+        "reason": "Gentle bodyweight scapular stabilization."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "near_zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_moderate"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [
+        "antagonist_reciprocal_inhibition",
+        "scapular_retraction_glide"
+      ],
+      "target_pathologies": [
+        "shoulder_glenohumeral"
+      ],
+      "clinical_prescription": {
+        "timing": "Pre-Workout Primer or Inter-Set Antagonist Pairing",
+        "timing_window": "inter_set_antagonist_pairing",
+        "protocol": "2-3 sets x 15-20 reps with 2-second peak isometric hold",
+        "intensity": "RPE 5-6 (very light cable weight focused on contraction quality)",
+        "tempo": "2-0-1-2 (1s concentric, 2s peak external rotation hold, 2s controlled eccentric)",
+        "clinical_intent": "Recruits infraspinatus, teres minor, and lower traps to centrate humeral head in glenoid fossa and open subacromial space.",
+        "pain_boundary_rule": "Zero anterior shoulder pinch or pain allowed. Thumbs must rotate backward at end range.",
+        "progression_gate": "Maintain as permanent warm-up or inter-set pairing for all horizontal and vertical pressing sessions."
+      }
+    }
+  },
+  "ex_leg_press": {
+    "hevy_name": "Leg Press (Machine)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "bilateral_knee_dominant",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes"
+    ],
+    "joint_stress_points": [
+      "knee_patellar",
+      "lower_back"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "lengthened",
+    "stability": "machine",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "low",
+    "valsalva_risk": "high",
+    "high_intra_thoracic_pressure": true,
+    "vocal_safety_cue": "Open glottis — exhale continuously through pursed lips on leg extension.",
+    "tier_actions": {
+      "tier_1_cue": "Place feet high on platform and do not allow hips/tailbone to curl off seat.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_sled_drag",
+        "name": "Backward Sled Drag",
+        "load_scale": 1.0,
+        "reason": "Concentric-only quad stimulus without spinal or knee compression."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_cycling_indoor_spin",
+        "name": "Stationary Bike",
+        "load_scale": 0.5,
+        "reason": "Zero impact quad circulation."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_moderate"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [],
+      "target_pathologies": []
+    }
+  },
+  "ex_back_extension": {
+    "hevy_name": "Back Extension (Hyperextension)",
+    "aliases": [
+      "Back Extension",
+      "Back Extension (Weighted Hyperextension)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "posterior_chain_endurance",
+    "primary_muscles": [
+      "erector_spinae",
+      "glutes",
+      "hamstrings"
+    ],
+    "joint_stress_points": [
+      "lower_back"
+    ],
+    "equipment": "bench",
+    "resistance_profile": "shortened",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale continuously on hip extension raise.",
+    "tier_actions": {
+      "tier_1_cue": "Hinge strictly at hips rather than flexing through lumbar spine.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_bird_dog",
+        "name": "Bird-Dog Isometric Hold",
+        "load_scale": 0.0,
+        "reason": "Static posterior chain endurance with zero spinal shear."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_glute_bridge",
+        "name": "Floor Glute Bridge",
+        "load_scale": 0.0,
+        "reason": "Activates glutes in supine unloaded position."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "low",
+      "torso_support": true,
+      "lumbar_shear_moment": "moderate",
+      "knee_shear_vector": "near_zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_heavy"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [
+        "spinal_stabilization",
+        "concentric_tissue_pumping",
+        "axial_decompression"
+      ],
+      "target_pathologies": [
+        "lumbar_spine"
+      ],
+      "clinical_prescription": {
+        "timing": "Pre-Workout Primer or Posterior Finisher",
+        "timing_window": "pre_session_primer",
+        "protocol": "3 sets x 30-45s static isometric hold at horizontal",
+        "intensity": "Bodyweight only (arms crossed over chest)",
+        "tempo": "0-45-0-0 (static isometric hold)",
+        "clinical_intent": "McGill spinal stabilization principle: builds tonic extensor endurance in lumbar erectors and glutes with zero intervertebral disc shear or repetitive flexion cycles.",
+        "pain_boundary_rule": "Zero lumbar extension pinch or radiating pain allowed. Spine must remain neutral.",
+        "progression_gate": "When 3 sets of 45-second horizontal holds are completed with 0/10 pain for 2 consecutive weeks, advance to controlled dynamic hip hinge."
+      }
+    }
+  },
+  "ex_tibialis_raise": {
+    "hevy_name": "Tibialus Raise",
+    "aliases": [
+      "Tibialis Raise"
+    ],
+    "modality": "prehab",
+    "movement_pattern": "ankle_prehab",
+    "primary_muscles": [
+      "tibialis_anterior"
+    ],
+    "joint_stress_points": [
+      "ankle_anterior"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "shortened",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Steady continuous rhythmic breathing.",
+    "tier_actions": {
+      "tier_1_cue": "Lean back against wall and lift toes aggressively towards shins.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_toe_elevated_hold",
+        "name": "Seated Dorsiflexion Band Hold",
+        "load_scale": 0.0,
+        "reason": "Isolate tibialis with gentle elastic resistance."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_ankle_circles",
+        "name": "Ankle Controlled Articular Rotations",
+        "load_scale": 0.0,
+        "reason": "Gentle synovial fluid circulation."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "near_zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_moderate"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [
+        "anterior_tibial_strengthening",
+        "shin_splint_deceleration"
+      ],
+      "target_pathologies": [
+        "ankle_joint",
+        "shin_calf"
+      ],
+      "clinical_prescription": {
+        "timing": "Warm-Up Primer or Lower Body Superset",
+        "timing_window": "pre_session_primer",
+        "protocol": "3 sets x 20-25 reps against wall or with tib bar",
+        "intensity": "Bodyweight or light load to high muscular burn",
+        "tempo": "Controlled 2-second dorsiflexion squeeze at top (2-0-1-2)",
+        "clinical_intent": "Strengthens anterior tibialis to improve ground impact absorption and relieve excessive tensile strain on Achilles tendon and plantar fascia.",
+        "pain_boundary_rule": "High muscular burn expected; zero joint pain in anterior talocrural ankle.",
+        "progression_gate": "When 3x25 wall reps are performed with full range and zero pain, advance to weighted tib bar."
+      }
+    },
+    "hevy_custom": true
+  },
+  "ex_atg_split_squat": {
+    "hevy_name": "Body Weight ATG Split Squat",
+    "aliases": [
+      "ATG Split Squat"
+    ],
+    "modality": "prehab",
+    "movement_pattern": "single_leg_knee_dominant",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes",
+      "hip_flexors"
+    ],
+    "joint_stress_points": [
+      "knee_patellar",
+      "hip_flexor"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "moderate",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale as you press back out of bottom position.",
+    "tier_actions": {
+      "tier_1_cue": "Elevate front foot on a 4-6 inch step to reduce end-range knee flexion angle.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_sled_drag",
+        "name": "Backward Sled Drag",
+        "load_scale": 1.0,
+        "reason": "Knees-over-toes quad stimulus without end-range knee bend."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_cycling_indoor_spin",
+        "name": "Stationary Bike",
+        "load_scale": 0.5,
+        "reason": "Non-impact synovial lubrication."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "high_deep_flexion",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_heavy"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [],
+      "target_pathologies": []
+    },
+    "hevy_custom": true
+  },
+  "ex_spanish_squat": {
+    "hevy_name": "Spanish Squat (Isometric Hold)",
+    "aliases": [],
+    "modality": "prehab",
+    "movement_pattern": "knee_prehab_isometric",
+    "primary_muscles": [
+      "quadriceps",
+      "patellar_tendon"
+    ],
+    "joint_stress_points": [
+      "knee_patellar"
+    ],
+    "equipment": "heavy_resistance_band",
+    "resistance_profile": "even",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Maintain steady continuous breathing while holding against band tension.",
+    "tier_actions": {
+      "tier_1_cue": "Sit hips back into band; keep shins strictly vertical (90 degrees to floor).",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_sled_drag",
+        "name": "Backward Sled Drag",
+        "load_scale": 1.0,
+        "reason": "Concentric-only locomotive knee loading without static tendon tension."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_cycling_indoor_spin",
+        "name": "Stationary Bike",
+        "load_scale": 0.5,
+        "reason": "Zero impact synovial lubrication."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "near_zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "isometric_hold"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [
+        "isometric_analgesia",
+        "patellar_tendon_loading",
+        "concentric_tissue_pumping",
+        "synovial_flushing"
+      ],
+      "target_pathologies": [
+        "knee_patellofemoral"
+      ],
+      "clinical_prescription": {
+        "timing": "Pre-Workout Analgesic Primer",
+        "timing_window": "pre_session_analgesic_primer",
+        "protocol": "5 sets x 45 seconds hold at 60-70 degree knee flexion with 2 min rest",
+        "intensity": "Moderate-heavy band resistance (70% MVC)",
+        "tempo": "0-45-0-0 (sustained isometric tension)",
+        "clinical_intent": "Ebonie Rio / Jill Cook isometric protocol: 45s sustained high-tension isometric hold down-regulates motor cortex inhibition and yields an immediate ~45 minute analgesic window for patellar tendinopathy.",
+        "pain_boundary_rule": "Traffic Light Green: Pain <= 2/10 acceptable during hold. If pain exceeds 3/10, reduce knee bend angle to 45 degrees.",
+        "progression_gate": "When 5x45s holds are achieved with 0/10 pain across 3 consecutive sessions, advance to dynamic tempo Goblet Squats."
+      }
+    },
+    "hevy_custom": true
+  },
+  "ex_bird_dog": {
+    "hevy_name": "Bird Dog",
+    "aliases": [
+      "Bird Dog (Isometric Hold)"
+    ],
+    "modality": "prehab",
+    "movement_pattern": "spinal_stabilization_isometric",
+    "primary_muscles": [
+      "erector_spinae",
+      "glutes",
+      "core"
+    ],
+    "joint_stress_points": [
+      "lower_back"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "even",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Brace core as if taking a punch; breathe laterally into ribs without dropping belly.",
+    "tier_actions": {
+      "tier_1_cue": "Lock lumbar spine flat; reach heel straight back rather than arching upward.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_glute_bridge",
+        "name": "Floor Glute Bridge",
+        "load_scale": 0.0,
+        "reason": "Supine bilateral glute activation with spine resting flat on floor."
+      }
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "near_zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "isometric_hold"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [
+        "spinal_stabilization",
+        "concentric_tissue_pumping",
+        "axial_decompression"
+      ],
+      "target_pathologies": [
+        "lumbar_spine"
+      ],
+      "clinical_prescription": {
+        "timing": "Pre-Workout Primer / Core Foundation",
+        "timing_window": "pre_session_primer",
+        "protocol": "McGill Big 3 Descending Pyramid: 6, 4, 2 reps per side x 10-second holds",
+        "intensity": "Unloaded bodyweight isometric hold with abdominal brace",
+        "tempo": "0-10-0-2 (10s hold, 2s neutral switch)",
+        "clinical_intent": "Activates transverse abdominis, multifidus, and quadratus lumborum to create 360-degree spinal stiffness with near-zero spinal compressive load.",
+        "pain_boundary_rule": "Strict 0/10 pain. Zero spinal rotation or lumbar sag allowed.",
+        "progression_gate": "When 6-4-2 pyramid is completed with pristine spinal stillness, clear athlete for light bilateral compound loading."
+      }
+    }
+  },
+  "ex_band_pull_apart": {
+    "hevy_name": "Band Pullaparts",
+    "aliases": [
+      "Band Pull-Apart"
+    ],
+    "modality": "prehab",
+    "movement_pattern": "horizontal_pull_external_rotation",
+    "primary_muscles": [
+      "rear_deltoid",
+      "rhomboids",
+      "rotator_cuff"
+    ],
+    "joint_stress_points": [
+      "shoulder_posterior"
+    ],
+    "equipment": "resistance_band",
+    "resistance_profile": "shortened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe smoothly while pulling band apart across chest.",
+    "tier_actions": {
+      "tier_1_cue": "Keep shoulders depressed down away from ears; squeeze shoulder blades together at end range.",
+      "tier_2_load_scale": 0.8
+    },
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "near_zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_moderate"
+    },
+    "therapeutic_profile": {
+      "mechanisms": [
+        "antagonist_reciprocal_inhibition",
+        "scapular_retraction_glide"
+      ],
+      "target_pathologies": [
+        "shoulder_glenohumeral",
+        "thoracic_spine"
+      ],
+      "clinical_prescription": {
+        "timing": "Inter-Set Antagonist Primer",
+        "timing_window": "inter_set_antagonist_pairing",
+        "protocol": "3 sets x 20-25 reps paired with pressing rest intervals",
+        "intensity": "Light elastic band tension (RPE 5-6)",
+        "tempo": "2-0-1-2 (1s pull, 2s peak scapular retraction hold, 2s controlled return)",
+        "clinical_intent": "Induces reciprocal inhibition of hyperactive pectoralis minor and anterior deltoids, seating humeral head posteriorly in the glenoid fossa.",
+        "pain_boundary_rule": "Zero anterior shoulder pinch. Pain must remain 0/10.",
+        "progression_gate": "Use as permanent bench press inter-set primer to preserve subacromial clearance."
+      }
+    }
+  },
+  "ex_running_road_easy": {
+    "hevy_name": "Running (Road Easy / Zone 2)",
+    "aliases": [],
+    "modality": "conditioning",
+    "movement_pattern": "cyclical_locomotion_impact",
+    "primary_muscles": [
+      "quadriceps",
+      "hamstrings",
+      "gastrocnemius",
+      "soleus",
+      "glutes",
+      "tibialis_anterior"
+    ],
+    "joint_stress_points": [
+      "achilles_tendon",
+      "calf_soleus",
+      "patellar_tendon",
+      "plantar_fascia",
+      "tibialis_anterior",
+      "hip_labrum"
+    ],
+    "equipment": "running_shoes",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Keep cadence light and conversational (170-174 spm). Can you speak full sentences?",
+    "tier_actions": {
+      "tier_1_cue": "Increase cadence by 5% to decrease peak tibial impact shock.",
+      "tier_2_load_scale": 0.75,
+      "tier_3_swap": {
+        "exercise_id": "ex_cycling_indoor_spin",
+        "name": "Stationary Bike / Spin (Zone 2)",
+        "load_scale": 1.0,
+        "reason": "Eliminates all ground impact while matching Zone 2 cardiovascular cardiac output."
+      },
+      "tier_4_swap": {
+        "exercise_id": "ex_swimming_freestyle",
+        "name": "Swimming (Freestyle)",
+        "load_scale": 1.0,
+        "reason": "Complete zero-impact buoyant aerobic unloading."
+      }
+    },
+    "biomechanical_vectors": {
+      "ground_reaction_force_multiple": 2.6,
+      "ground_reaction_cycles_per_mile": 1550,
+      "contraction_profile": "stretch_shortening_cycle_heavy",
+      "eccentric_soleus_strain": "high",
+      "axial_impact_shock": "high",
+      "bone_density_stimulus": "high",
+      "tendon_stiffness_stimulus": "high",
+      "aerobic_cardiac_output": "high",
+      "axial_spinal_compression": "moderate",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none"
+    }
+  },
+  "ex_running_road_tempo": {
+    "hevy_name": "Running (Road Tempo / Threshold)",
+    "aliases": [],
+    "modality": "conditioning",
+    "movement_pattern": "cyclical_locomotion_impact",
+    "primary_muscles": [
+      "quadriceps",
+      "hamstrings",
+      "gastrocnemius",
+      "soleus",
+      "glutes",
+      "hip_flexors"
+    ],
+    "joint_stress_points": [
+      "achilles_tendon",
+      "calf_soleus",
+      "patellar_tendon",
+      "plantar_fascia",
+      "hamstring_insertion"
+    ],
+    "equipment": "running_shoes",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Controlled rhythm at threshold. Settle into pace without overstriding.",
+    "tier_actions": {
+      "tier_1_cue": "Stay smooth through midfoot strike; do not reach out in front with the heel.",
+      "tier_2_load_scale": 0.8,
+      "tier_3_swap": {
+        "exercise_id": "ex_cycling_indoor_spin",
+        "name": "Stationary Bike / Spin (Zone 4 Tempo Intervals)",
+        "load_scale": 1.0,
+        "reason": "Maintains lactate threshold metabolic strain without eccentric calf braking."
+      }
+    },
+    "biomechanical_vectors": {
+      "ground_reaction_force_multiple": 3.0,
+      "ground_reaction_cycles_per_mile": 1500,
+      "contraction_profile": "stretch_shortening_cycle_extreme",
+      "eccentric_soleus_strain": "very_high",
+      "axial_impact_shock": "high",
+      "bone_density_stimulus": "very_high",
+      "tendon_stiffness_stimulus": "very_high",
+      "aerobic_cardiac_output": "very_high",
+      "axial_spinal_compression": "moderate",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none"
+    }
+  },
+  "ex_running_road_long": {
+    "hevy_name": "Running (Road Long Run)",
+    "aliases": [],
+    "modality": "conditioning",
+    "movement_pattern": "cyclical_locomotion_impact",
+    "primary_muscles": [
+      "quadriceps",
+      "hamstrings",
+      "gastrocnemius",
+      "soleus",
+      "glutes",
+      "tibialis_anterior",
+      "core"
+    ],
+    "joint_stress_points": [
+      "achilles_tendon",
+      "calf_soleus",
+      "patellar_tendon",
+      "plantar_fascia",
+      "it_band",
+      "hip_labrum"
+    ],
+    "equipment": "running_shoes",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Strict Zone 2 discipline. Protect the legs for the final 25% of the distance.",
+    "tier_actions": {
+      "tier_1_cue": "Hydrate and fuel every 40 minutes to prevent late-run mechanical breakdown.",
+      "tier_2_load_scale": 0.75,
+      "tier_3_swap": {
+        "exercise_id": "ex_cycling_outdoor_road",
+        "name": "Outdoor Road Cycling (2.5x Duration)",
+        "load_scale": 1.0,
+        "reason": "Preserves prolonged aerobic endurance without musculoskeletal pounding."
+      }
+    },
+    "biomechanical_vectors": {
+      "ground_reaction_force_multiple": 2.7,
+      "ground_reaction_cycles_per_mile": 1550,
+      "contraction_profile": "stretch_shortening_cycle_heavy",
+      "eccentric_soleus_strain": "high",
+      "axial_impact_shock": "high",
+      "cumulative_skeletal_fatigue": "extreme",
+      "bone_density_stimulus": "high",
+      "tendon_stiffness_stimulus": "high",
+      "aerobic_cardiac_output": "very_high",
+      "axial_spinal_compression": "moderate",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none"
+    }
+  },
+  "ex_running_trail": {
+    "hevy_name": "Trail Running",
+    "aliases": [],
+    "modality": "conditioning",
+    "movement_pattern": "cyclical_locomotion_variable_impact",
+    "primary_muscles": [
+      "quadriceps",
+      "hamstrings",
+      "gastrocnemius",
+      "soleus",
+      "glutes",
+      "ankle_stabilizers"
+    ],
+    "joint_stress_points": [
+      "ankle_ligaments",
+      "knee_patellar",
+      "achilles_tendon"
+    ],
+    "equipment": "trail_shoes",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Scan 10 feet ahead. Quick, agile foot placement on roots and rocks.",
+    "biomechanical_vectors": {
+      "ground_reaction_force_multiple": 2.2,
+      "ground_reaction_cycles_per_mile": 1650,
+      "contraction_profile": "stretch_shortening_variable",
+      "eccentric_soleus_strain": "moderate",
+      "axial_impact_shock": "moderate",
+      "bone_density_stimulus": "moderate",
+      "tendon_stiffness_stimulus": "moderate",
+      "aerobic_cardiac_output": "high",
+      "axial_spinal_compression": "low",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none"
+    }
+  },
+  "ex_running_treadmill": {
+    "hevy_name": "Treadmill",
+    "aliases": [
+      "Treadmill Running"
+    ],
+    "modality": "conditioning",
+    "movement_pattern": "cyclical_locomotion_impact",
+    "primary_muscles": [
+      "quadriceps",
+      "hamstrings",
+      "gastrocnemius",
+      "soleus",
+      "glutes"
+    ],
+    "joint_stress_points": [
+      "achilles_tendon",
+      "calf_soleus",
+      "patellar_tendon"
+    ],
+    "equipment": "treadmill",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Set incline to 1.0% to match road energetic cost.",
+    "biomechanical_vectors": {
+      "ground_reaction_force_multiple": 2.1,
+      "ground_reaction_cycles_per_mile": 1550,
+      "contraction_profile": "stretch_shortening_cycle_moderate",
+      "eccentric_soleus_strain": "moderate",
+      "axial_impact_shock": "moderate",
+      "bone_density_stimulus": "moderate",
+      "tendon_stiffness_stimulus": "moderate",
+      "aerobic_cardiac_output": "high",
+      "axial_spinal_compression": "low",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none"
+    }
+  },
+  "ex_cycling_indoor_spin": {
+    "hevy_name": "Cycling",
+    "aliases": [
+      "Stationary Bike / Spin",
+      "Stationary Bike",
+      "Stationary Bike (Low Resistance)",
+      "Spinning"
+    ],
+    "modality": "conditioning",
+    "movement_pattern": "cyclical_locomotion_non_impact",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes",
+      "hamstrings",
+      "calves"
+    ],
+    "joint_stress_points": [
+      "patellofemoral_joint",
+      "lumbar_flexion"
+    ],
+    "equipment": "stationary_bike",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Keep cadence at 85-95 RPM. Smooth pedal strokes around the horn.",
+    "biomechanical_vectors": {
+      "ground_reaction_force_multiple": 0.0,
+      "ground_reaction_cycles_per_mile": 0,
+      "pedal_revolutions_per_min": 90,
+      "contraction_profile": "pure_concentric_knee_dominant",
+      "eccentric_soleus_strain": "near_zero",
+      "axial_impact_shock": "zero",
+      "bone_density_stimulus": "none",
+      "tendon_stiffness_stimulus": "low",
+      "aerobic_cardiac_output": "high",
+      "axial_spinal_compression": "none",
+      "knee_shear_vector": "low",
+      "shoulder_anterior_strain": "none"
+    }
+  },
+  "ex_cycling_outdoor_road": {
+    "hevy_name": "Road Cycling",
+    "aliases": [],
+    "modality": "conditioning",
+    "movement_pattern": "cyclical_locomotion_non_impact",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes",
+      "hamstrings",
+      "calves"
+    ],
+    "joint_stress_points": [
+      "patellofemoral_joint",
+      "lumbar_flexion",
+      "cervical_spine"
+    ],
+    "equipment": "bicycle",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Maintain high cadence (85-95 RPM). Don't grind heavy gears.",
+    "biomechanical_vectors": {
+      "ground_reaction_force_multiple": 0.0,
+      "ground_reaction_cycles_per_mile": 0,
+      "pedal_revolutions_per_min": 88,
+      "contraction_profile": "pure_concentric_knee_dominant",
+      "eccentric_soleus_strain": "near_zero",
+      "axial_impact_shock": "zero",
+      "bone_density_stimulus": "none",
+      "tendon_stiffness_stimulus": "low",
+      "aerobic_cardiac_output": "high",
+      "axial_spinal_compression": "none",
+      "knee_shear_vector": "low",
+      "shoulder_anterior_strain": "none"
+    }
+  },
+  "ex_swimming_freestyle": {
+    "hevy_name": "Swimming",
+    "aliases": [
+      "Swimming (Freestyle)"
+    ],
+    "modality": "conditioning",
+    "movement_pattern": "cyclical_upper_dominant_buoyant",
+    "primary_muscles": [
+      "latissimus_dorsi",
+      "pectoralis_major",
+      "deltoids",
+      "core",
+      "quadriceps"
+    ],
+    "joint_stress_points": [
+      "rotator_cuff",
+      "glenohumeral_joint",
+      "cervical_spine"
+    ],
+    "equipment": "pool",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale into the water continuously. High elbow catch on the pull.",
+    "biomechanical_vectors": {
+      "ground_reaction_force_multiple": 0.0,
+      "ground_reaction_cycles_per_mile": 0,
+      "contraction_profile": "pure_concentric_fluid_resistance",
+      "eccentric_soleus_strain": "zero",
+      "axial_impact_shock": "zero",
+      "bone_density_stimulus": "none",
+      "tendon_stiffness_stimulus": "none",
+      "aerobic_cardiac_output": "very_high",
+      "axial_spinal_compression": "zero",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "moderate"
+    }
+  },
+  "ex_elliptical_zone2": {
+    "hevy_name": "Elliptical Trainer",
+    "aliases": [],
+    "modality": "conditioning",
+    "movement_pattern": "cyclical_locomotion_closed_chain_non_impact",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes",
+      "hamstrings",
+      "calves"
+    ],
+    "joint_stress_points": [
+      "patellofemoral_joint"
+    ],
+    "equipment": "elliptical",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Stay tall, drive through whole foot, keep heart rate in Zone 2.",
+    "biomechanical_vectors": {
+      "ground_reaction_force_multiple": 0.0,
+      "ground_reaction_cycles_per_mile": 0,
+      "contraction_profile": "concentric_moderate",
+      "eccentric_soleus_strain": "low",
+      "axial_impact_shock": "zero",
+      "bone_density_stimulus": "low",
+      "tendon_stiffness_stimulus": "low",
+      "aerobic_cardiac_output": "high",
+      "axial_spinal_compression": "low",
+      "knee_shear_vector": "low",
+      "shoulder_anterior_strain": "none"
+    }
+  },
+  "ex_rowing_erg": {
+    "hevy_name": "Rowing Machine",
+    "aliases": [
+      "Rowing Machine (Ergometer)"
+    ],
+    "modality": "conditioning",
+    "movement_pattern": "cyclical_full_body_concentric",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes",
+      "latissimus_dorsi",
+      "hamstrings",
+      "biceps",
+      "core"
+    ],
+    "joint_stress_points": [
+      "lumbar_flexion",
+      "thoracic_spine",
+      "knee_patellar"
+    ],
+    "equipment": "rower",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Drive with legs first (60%), then hip swing (20%), finish with arms (20%).",
+    "biomechanical_vectors": {
+      "ground_reaction_force_multiple": 0.0,
+      "ground_reaction_cycles_per_mile": 0,
+      "contraction_profile": "concentric_posterior_chain",
+      "eccentric_soleus_strain": "zero",
+      "axial_impact_shock": "zero",
+      "bone_density_stimulus": "low",
+      "tendon_stiffness_stimulus": "low",
+      "aerobic_cardiac_output": "very_high",
+      "axial_spinal_compression": "moderate",
+      "knee_shear_vector": "low",
+      "shoulder_anterior_strain": "low"
+    }
+  },
+  "ex_hiking_rucking": {
+    "hevy_name": "Hiking",
+    "aliases": [
+      "Hiking / Rucking"
+    ],
+    "modality": "conditioning",
+    "movement_pattern": "cyclical_incline_locomotion",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes",
+      "calves",
+      "core",
+      "hamstrings"
+    ],
+    "joint_stress_points": [
+      "knee_patellar",
+      "lower_back",
+      "ankle_ligaments"
+    ],
+    "equipment": "trail_boots",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Settle into rhythmic nasal breathing on climbs. Shorten stride on steep grades.",
+    "biomechanical_vectors": {
+      "ground_reaction_force_multiple": 1.4,
+      "ground_reaction_cycles_per_mile": 1800,
+      "contraction_profile": "concentric_ascent_eccentric_descent",
+      "eccentric_soleus_strain": "moderate",
+      "axial_impact_shock": "low_to_moderate",
+      "bone_density_stimulus": "moderate",
+      "tendon_stiffness_stimulus": "moderate",
+      "aerobic_cardiac_output": "moderate_to_high",
+      "axial_spinal_compression": "low",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none"
+    }
+  },
+  "ex_stair_climber": {
+    "hevy_name": "Stair Machine (Steps)",
+    "aliases": [
+      "Stair Machine",
+      "Stair Climber",
+      "Stair Climber / StairMaster",
+      "Stair Machine (Floors)"
+    ],
+    "modality": "conditioning",
+    "movement_pattern": "cyclical_vertical_concentric_climb",
+    "primary_muscles": [
+      "glutes",
+      "quadriceps",
+      "calves",
+      "hamstrings"
+    ],
+    "joint_stress_points": [
+      "knee_patellar",
+      "patellofemoral_joint",
+      "achilles_tendon"
+    ],
+    "equipment": "stair_master",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Stand upright without leaning on handrails. Full foot plant on each step.",
+    "biomechanical_vectors": {
+      "ground_reaction_force_multiple": 1.1,
+      "ground_reaction_cycles_per_mile": 0,
+      "steps_per_minute": 70,
+      "contraction_profile": "pure_concentric_vertical_ascent",
+      "eccentric_soleus_strain": "low",
+      "axial_impact_shock": "near_zero",
+      "bone_density_stimulus": "low_to_moderate",
+      "tendon_stiffness_stimulus": "low",
+      "aerobic_cardiac_output": "high",
+      "axial_spinal_compression": "low",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none"
+    }
+  },
+  "ex_basketball": {
+    "hevy_name": "Basketball (Full / Half Court)",
+    "aliases": [],
+    "modality": "conditioning",
+    "movement_pattern": "multi_directional_intermittent_high_impact",
+    "primary_muscles": [
+      "quadriceps",
+      "calves",
+      "glutes",
+      "hamstrings",
+      "hip_abductors",
+      "core"
+    ],
+    "joint_stress_points": [
+      "ankle_ligaments",
+      "patellar_tendon",
+      "achilles_tendon",
+      "meniscus",
+      "acl_mcl"
+    ],
+    "equipment": "court_shoes",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Land softly with knees tracking over toes on rebounds. Avoid rigid deceleration.",
+    "biomechanical_vectors": {
+      "ground_reaction_force_multiple": 4.5,
+      "ground_reaction_cycles_per_mile": 1700,
+      "contraction_profile": "rapid_stretch_shortening_and_shear_deceleration",
+      "eccentric_soleus_strain": "extreme",
+      "axial_impact_shock": "very_high",
+      "bone_density_stimulus": "high",
+      "tendon_stiffness_stimulus": "very_high",
+      "aerobic_cardiac_output": "intermittent_anaerobic_aerobic",
+      "lateral_joint_shear": "high",
+      "axial_spinal_compression": "moderate",
+      "knee_shear_vector": "high",
+      "shoulder_anterior_strain": "none"
+    }
+  },
+  "ex_db_bench_press": {
+    "hevy_name": "Bench Press (Dumbbell)",
+    "aliases": [
+      "Dumbbell Bench Press",
+      "Neutral-Grip Dumbbell Bench Press"
+    ],
+    "modality": "strength",
+    "movement_pattern": "horizontal_push",
+    "primary_muscles": [
+      "chest",
+      "anterior_deltoid",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior",
+      "elbow_tendon"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "low",
+      "torso_support": true,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "eccentric_moderate"
+    }
+  },
+  "ex_db_floor_press": {
+    "hevy_name": "Floor Press (Dumbbell)",
+    "aliases": [
+      "Dumbbell Floor Press"
+    ],
+    "modality": "strength",
+    "movement_pattern": "horizontal_push",
+    "primary_muscles": [
+      "chest",
+      "anterior_deltoid",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "elbow_tendon"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "shortened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "low",
+      "torso_support": true,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "low",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_iso_lateral_chest_press": {
+    "hevy_name": "Iso-Lateral Chest Press (Machine)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "horizontal_push",
+    "primary_muscles": [
+      "chest",
+      "anterior_deltoid",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "mid",
+    "stability": "machine",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "low",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_chest_press_machine": {
+    "hevy_name": "Chest Press (Machine)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "horizontal_push",
+    "primary_muscles": [
+      "chest",
+      "anterior_deltoid",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "mid",
+    "stability": "machine",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "low",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_cable_bench_press": {
+    "hevy_name": "Bench Press (Cable)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "horizontal_push",
+    "primary_muscles": [
+      "chest",
+      "anterior_deltoid",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior"
+    ],
+    "equipment": "cable",
+    "resistance_profile": "even",
+    "stability": "supported",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "low",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_decline_chest_press_machine": {
+    "hevy_name": "Decline Bench Press (Machine)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "horizontal_push",
+    "primary_muscles": [
+      "chest",
+      "anterior_deltoid",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "mid",
+    "stability": "machine",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "low",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "low",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_incline_chest_press_machine": {
+    "hevy_name": "Incline Chest Press (Machine)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "incline_push",
+    "primary_muscles": [
+      "upper_chest",
+      "anterior_deltoid",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "mid",
+    "stability": "machine",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "low",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_incline_bench_press_barbell": {
+    "hevy_name": "Incline Bench Press (Barbell)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "incline_push",
+    "primary_muscles": [
+      "upper_chest",
+      "anterior_deltoid",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior",
+      "elbow_tendon"
+    ],
+    "equipment": "barbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "high",
+    "high_intra_thoracic_pressure": true,
+    "vocal_safety_cue": "Open glottis — exhale continuously through the concentric; never hold breath against a closed throat.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "low",
+      "torso_support": true,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "high",
+      "contraction_profile": "eccentric_moderate"
+    }
+  },
+  "ex_push_up": {
+    "hevy_name": "Push Up",
+    "aliases": [
+      "Push Ups",
+      "Push-Up",
+      "Bodyweight Push-Up"
+    ],
+    "modality": "strength",
+    "movement_pattern": "horizontal_push",
+    "primary_muscles": [
+      "chest",
+      "anterior_deltoid",
+      "triceps",
+      "core"
+    ],
+    "joint_stress_points": [
+      "wrist",
+      "shoulder_anterior"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "low",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_decline_push_up": {
+    "hevy_name": "Decline Push Up",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "horizontal_push",
+    "primary_muscles": [
+      "upper_chest",
+      "anterior_deltoid",
+      "triceps",
+      "core"
+    ],
+    "joint_stress_points": [
+      "wrist",
+      "shoulder_anterior"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_shoulder_press_db": {
+    "hevy_name": "Shoulder Press (Dumbbell)",
+    "aliases": [
+      "Overhead Press (Dumbbell)",
+      "Seated Shoulder Press (Dumbbell)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "vertical_push",
+    "primary_muscles": [
+      "anterior_deltoid",
+      "deltoids",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "shoulder_ac_joint",
+      "rotator_cuff"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "mid",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "moderate",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_shoulder_press_machine": {
+    "hevy_name": "Seated Shoulder Press (Machine)",
+    "aliases": [
+      "Shoulder Press (Machine)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "vertical_push",
+    "primary_muscles": [
+      "anterior_deltoid",
+      "deltoids",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "shoulder_ac_joint"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "mid",
+    "stability": "machine",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "low",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "low",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_seated_ohp_barbell": {
+    "hevy_name": "Seated Overhead Press (Barbell)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "vertical_push",
+    "primary_muscles": [
+      "anterior_deltoid",
+      "deltoids",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "shoulder_ac_joint",
+      "rotator_cuff",
+      "lower_back"
+    ],
+    "equipment": "barbell",
+    "resistance_profile": "mid",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "high",
+    "high_intra_thoracic_pressure": true,
+    "vocal_safety_cue": "Open glottis — exhale continuously through the concentric; never hold breath against a closed throat.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "moderate",
+      "torso_support": true,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_arnold_press": {
+    "hevy_name": "Arnold Press (Dumbbell)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "vertical_push",
+    "primary_muscles": [
+      "anterior_deltoid",
+      "deltoids",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior",
+      "rotator_cuff"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "mid",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "moderate",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "high",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_triceps_dip": {
+    "hevy_name": "Triceps Dip",
+    "aliases": [
+      "Dip",
+      "Dips",
+      "Dip (Weighted)",
+      "Triceps Dip (Weighted)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "dip",
+    "primary_muscles": [
+      "triceps",
+      "chest",
+      "anterior_deltoid"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior",
+      "elbow_tendon"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "high",
+      "contraction_profile": "eccentric_moderate"
+    }
+  },
+  "ex_chest_dip": {
+    "hevy_name": "Chest Dip",
+    "aliases": [
+      "Chest Dip (Weighted)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "dip",
+    "primary_muscles": [
+      "chest",
+      "triceps",
+      "anterior_deltoid"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior",
+      "elbow_tendon"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "high",
+      "contraction_profile": "eccentric_moderate"
+    }
+  },
+  "ex_dip_assisted": {
+    "hevy_name": "Triceps Dip (Assisted)",
+    "aliases": [
+      "Chest Dip (Assisted)",
+      "Dip (Assisted)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "dip",
+    "primary_muscles": [
+      "triceps",
+      "chest",
+      "anterior_deltoid"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior",
+      "elbow_tendon"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "lengthened",
+    "stability": "machine",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "high",
+      "contraction_profile": "eccentric_moderate"
+    }
+  },
+  "ex_bench_dip": {
+    "hevy_name": "Bench Dip",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "dip",
+    "primary_muscles": [
+      "triceps",
+      "anterior_deltoid"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior",
+      "elbow_tendon"
+    ],
+    "equipment": "bench",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "high",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_db_chest_fly": {
+    "hevy_name": "Chest Fly (Dumbbell)",
+    "aliases": [
+      "Dumbbell Fly"
+    ],
+    "modality": "strength",
+    "movement_pattern": "horizontal_push_isolation",
+    "primary_muscles": [
+      "chest",
+      "anterior_deltoid"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior",
+      "biceps_tendon"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "eccentric_moderate"
+    }
+  },
+  "ex_incline_db_fly": {
+    "hevy_name": "Incline Chest Fly (Dumbbell)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "horizontal_push_isolation",
+    "primary_muscles": [
+      "upper_chest",
+      "anterior_deltoid"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior",
+      "biceps_tendon"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "moderate",
+      "contraction_profile": "eccentric_moderate"
+    }
+  },
+  "ex_seated_cable_chest_fly": {
+    "hevy_name": "Seated Chest Flys (Cable)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "horizontal_push_isolation",
+    "primary_muscles": [
+      "chest",
+      "anterior_deltoid"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior"
+    ],
+    "equipment": "cable",
+    "resistance_profile": "even",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "low",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_cable_chest_fly": {
+    "hevy_name": "Cable Fly Crossovers",
+    "aliases": [
+      "Low to High Cable Fly",
+      "Cable Chest Fly"
+    ],
+    "modality": "strength",
+    "movement_pattern": "horizontal_push_isolation",
+    "primary_muscles": [
+      "chest",
+      "upper_chest",
+      "anterior_deltoid"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior"
+    ],
+    "equipment": "cable",
+    "resistance_profile": "even",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "low",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_triceps_pushdown": {
+    "hevy_name": "Triceps Pushdown",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "elbow_extension_isolation",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "elbow_tendon"
+    ],
+    "equipment": "cable",
+    "resistance_profile": "shortened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_triceps_rope_pushdown": {
+    "hevy_name": "Triceps Rope Pushdown",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "elbow_extension_isolation",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "elbow_tendon"
+    ],
+    "equipment": "cable",
+    "resistance_profile": "shortened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_triceps_extension_cable": {
+    "hevy_name": "Triceps Extension (Cable)",
+    "aliases": [
+      "Overhead Triceps Extension (Cable)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "elbow_extension_isolation",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "elbow_tendon"
+    ],
+    "equipment": "cable",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "low",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_triceps_extension_db": {
+    "hevy_name": "Triceps Extension (Dumbbell)",
+    "aliases": [
+      "Overhead Triceps Extension (Dumbbell)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "elbow_extension_isolation",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "elbow_tendon"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "low",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_skullcrusher_barbell": {
+    "hevy_name": "Skullcrusher (Barbell)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "elbow_extension_isolation",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "elbow_tendon"
+    ],
+    "equipment": "barbell",
+    "resistance_profile": "lengthened",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_skullcrusher_db": {
+    "hevy_name": "Skullcrusher (Dumbbell)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "elbow_extension_isolation",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "elbow_tendon"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "lengthened",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_bicep_curl_cable": {
+    "hevy_name": "Bicep Curl (Cable)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "elbow_flexion_isolation",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "joint_stress_points": [
+      "biceps_tendon",
+      "elbow_tendon"
+    ],
+    "equipment": "cable",
+    "resistance_profile": "even",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_lateral_raise_db": {
+    "hevy_name": "Lateral Raise (Dumbbell)",
+    "aliases": [
+      "Dumbbell Lateral Raise"
+    ],
+    "modality": "strength",
+    "movement_pattern": "shoulder_abduction_isolation",
+    "primary_muscles": [
+      "deltoids"
+    ],
+    "joint_stress_points": [
+      "shoulder_ac_joint"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "shortened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_shrug_machine": {
+    "hevy_name": "Shrug (Machine)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "scapular_elevation",
+    "primary_muscles": [
+      "upper_back"
+    ],
+    "joint_stress_points": [
+      "cervical_spine"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "shortened",
+    "stability": "machine",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "low",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_prone_y_raise": {
+    "hevy_name": "Prone Y Raise",
+    "aliases": [
+      "Prone Y-T-W Scapular Raises",
+      "Y Raise"
+    ],
+    "modality": "prehab",
+    "movement_pattern": "scapular_upward_rotation",
+    "primary_muscles": [
+      "upper_back",
+      "rotator_cuff"
+    ],
+    "joint_stress_points": [
+      "shoulder_posterior"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "shortened",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    },
+    "hevy_custom": true
+  },
+  "ex_bent_over_row": {
+    "hevy_name": "Bent Over Row (Barbell)",
+    "aliases": [
+      "Barbell Row"
+    ],
+    "modality": "strength",
+    "movement_pattern": "horizontal_pull",
+    "primary_muscles": [
+      "latissimus_dorsi",
+      "rhomboids",
+      "rear_deltoid",
+      "biceps"
+    ],
+    "joint_stress_points": [
+      "lower_back",
+      "biceps_tendon"
+    ],
+    "equipment": "barbell",
+    "resistance_profile": "shortened",
+    "stability": "free",
+    "systemic_fatigue": "high",
+    "skill_demand": "moderate",
+    "valsalva_risk": "high",
+    "high_intra_thoracic_pressure": true,
+    "vocal_safety_cue": "Open glottis — exhale continuously through the concentric; never hold breath against a closed throat.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "moderate",
+      "torso_support": false,
+      "lumbar_shear_moment": "high",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_chest_supported_row_db": {
+    "hevy_name": "Chest Supported Incline Row (Dumbbell)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "horizontal_pull",
+    "primary_muscles": [
+      "latissimus_dorsi",
+      "rhomboids",
+      "rear_deltoid",
+      "biceps"
+    ],
+    "joint_stress_points": [
+      "biceps_tendon"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "shortened",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_chest_supported_row": {
+    "hevy_name": "Seated Row (Machine)",
+    "aliases": [
+      "Chest-Supported Machine Row",
+      "Chest Supported Row (Machine)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "horizontal_pull",
+    "primary_muscles": [
+      "latissimus_dorsi",
+      "rhomboids",
+      "rear_deltoid",
+      "biceps"
+    ],
+    "joint_stress_points": [
+      "biceps_tendon"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "mid",
+    "stability": "machine",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_seated_cable_row": {
+    "hevy_name": "Seated Cable Row - V Grip (Cable)",
+    "aliases": [
+      "Seated Cable Row",
+      "Seated Cable Row (Neutral Grip)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "horizontal_pull",
+    "primary_muscles": [
+      "latissimus_dorsi",
+      "rhomboids",
+      "biceps"
+    ],
+    "joint_stress_points": [
+      "lower_back",
+      "biceps_tendon"
+    ],
+    "equipment": "cable",
+    "resistance_profile": "even",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_straight_arm_pulldown": {
+    "hevy_name": "Straight Arm Lat Pulldown (Cable)",
+    "aliases": [
+      "Straight-Arm Cable Pulldown",
+      "Straight Arm Pulldown"
+    ],
+    "modality": "strength",
+    "movement_pattern": "shoulder_extension_isolation",
+    "primary_muscles": [
+      "latissimus_dorsi"
+    ],
+    "joint_stress_points": [
+      "shoulder_posterior"
+    ],
+    "equipment": "cable",
+    "resistance_profile": "even",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_pull_up": {
+    "hevy_name": "Pull Up",
+    "aliases": [
+      "Pull Up (Weighted)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "vertical_pull",
+    "primary_muscles": [
+      "latissimus_dorsi",
+      "biceps",
+      "upper_back"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior",
+      "elbow_tendon"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_moderate"
+    }
+  },
+  "ex_chin_up": {
+    "hevy_name": "Chin Up",
+    "aliases": [
+      "Negative Chin Up",
+      "Chin Up (Weighted)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "vertical_pull",
+    "primary_muscles": [
+      "latissimus_dorsi",
+      "biceps"
+    ],
+    "joint_stress_points": [
+      "biceps_tendon",
+      "elbow_tendon"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_moderate"
+    }
+  },
+  "ex_front_squat": {
+    "hevy_name": "Front Squat",
+    "aliases": [
+      "Front Squat (Barbell)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "bilateral_knee_dominant",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes",
+      "upper_back"
+    ],
+    "joint_stress_points": [
+      "knee_patellar",
+      "wrist",
+      "lower_back"
+    ],
+    "equipment": "barbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "high",
+    "skill_demand": "high",
+    "valsalva_risk": "high",
+    "high_intra_thoracic_pressure": true,
+    "vocal_safety_cue": "Open glottis — exhale continuously through the concentric; never hold breath against a closed throat.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "high",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "high_deep_flexion",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_heavy"
+    }
+  },
+  "ex_pendulum_squat": {
+    "hevy_name": "Pendulum Squat (Machine)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "bilateral_knee_dominant",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes"
+    ],
+    "joint_stress_points": [
+      "knee_patellar"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "lengthened",
+    "stability": "machine",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "low",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "low",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "high_deep_flexion",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_moderate"
+    }
+  },
+  "ex_db_lunge": {
+    "hevy_name": "Lunge (Dumbbell)",
+    "aliases": [
+      "Dumbbell Lunge",
+      "Walking Lunge (Dumbbell)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "single_leg_knee_dominant",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes"
+    ],
+    "joint_stress_points": [
+      "knee_patellar",
+      "hip_flexor"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "low",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_moderate"
+    }
+  },
+  "ex_reverse_lunge": {
+    "hevy_name": "Reverse Lunge (Dumbbell)",
+    "aliases": [
+      "Dumbbell Reverse Lunge"
+    ],
+    "modality": "strength",
+    "movement_pattern": "single_leg_knee_dominant",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes"
+    ],
+    "joint_stress_points": [
+      "hip_flexor"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "low",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "low",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_moderate"
+    }
+  },
+  "ex_bulgarian_split_squat_bw": {
+    "hevy_name": "Bulgarian Split Squat",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "single_leg_knee_dominant",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes"
+    ],
+    "joint_stress_points": [
+      "knee_patellar",
+      "hip_flexor"
+    ],
+    "equipment": "bench",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "moderate",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_moderate"
+    },
+    "hevy_custom": true
+  },
+  "ex_pistol_squat": {
+    "hevy_name": "Pistol Squat",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "single_leg_knee_dominant",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes",
+      "core"
+    ],
+    "joint_stress_points": [
+      "knee_patellar",
+      "ankle_anterior"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "high",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "high_deep_flexion",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_moderate"
+    }
+  },
+  "ex_wall_sit": {
+    "hevy_name": "Wall Sit",
+    "aliases": [],
+    "modality": "prehab",
+    "movement_pattern": "knee_prehab_isometric",
+    "primary_muscles": [
+      "quadriceps"
+    ],
+    "joint_stress_points": [
+      "knee_patellar"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "even",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "low",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "isometric_hold"
+    }
+  },
+  "ex_leg_extension": {
+    "hevy_name": "Leg Extension (Machine)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "knee_extension_isolation",
+    "primary_muscles": [
+      "quadriceps"
+    ],
+    "joint_stress_points": [
+      "knee_patellar"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "shortened",
+    "stability": "machine",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_leg_extension_iso": {
+    "hevy_name": "Leg Extension Isometric Hold (Machine)",
+    "aliases": [
+      "Leg Extension Machine (Isometric Hold)"
+    ],
+    "modality": "prehab",
+    "movement_pattern": "knee_prehab_isometric",
+    "primary_muscles": [
+      "quadriceps"
+    ],
+    "joint_stress_points": [
+      "knee_patellar"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "even",
+    "stability": "machine",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "low",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "isometric_hold"
+    },
+    "hevy_custom": true
+  },
+  "ex_romanian_deadlift_bb": {
+    "hevy_name": "Romanian Deadlift (Barbell)",
+    "aliases": [
+      "Barbell Romanian Deadlift",
+      "RDL (Barbell)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "hip_hinge",
+    "primary_muscles": [
+      "hamstrings",
+      "glutes",
+      "erector_spinae"
+    ],
+    "joint_stress_points": [
+      "lower_back",
+      "hamstring_insertion"
+    ],
+    "equipment": "barbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "high",
+    "skill_demand": "moderate",
+    "valsalva_risk": "high",
+    "high_intra_thoracic_pressure": true,
+    "vocal_safety_cue": "Open glottis — exhale continuously through the concentric; never hold breath against a closed throat.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "moderate",
+      "torso_support": false,
+      "lumbar_shear_moment": "high",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_heavy"
+    }
+  },
+  "ex_romanian_deadlift_db": {
+    "hevy_name": "Romanian Deadlift (Dumbbell)",
+    "aliases": [
+      "Dumbbell Romanian Deadlift"
+    ],
+    "modality": "strength",
+    "movement_pattern": "hip_hinge",
+    "primary_muscles": [
+      "hamstrings",
+      "glutes",
+      "erector_spinae"
+    ],
+    "joint_stress_points": [
+      "lower_back",
+      "hamstring_insertion"
+    ],
+    "equipment": "dumbbell",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "moderate",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "low",
+      "torso_support": false,
+      "lumbar_shear_moment": "moderate",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_moderate"
+    }
+  },
+  "ex_glute_bridge": {
+    "hevy_name": "Glute Bridge",
+    "aliases": [
+      "Floor Glute Bridge"
+    ],
+    "modality": "strength",
+    "movement_pattern": "hip_extension_bridge",
+    "primary_muscles": [
+      "glutes",
+      "hamstrings"
+    ],
+    "joint_stress_points": [
+      "lower_back"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "shortened",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "near_zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_standing_calf_raise_machine": {
+    "hevy_name": "Standing Calf Raise (Machine)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "ankle_plantarflexion",
+    "primary_muscles": [
+      "gastrocnemius",
+      "soleus"
+    ],
+    "joint_stress_points": [
+      "achilles_tendon"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "lengthened",
+    "stability": "machine",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "moderate",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_single_leg_calf_raise": {
+    "hevy_name": "Single Leg Standing Calf Raise",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "ankle_plantarflexion",
+    "primary_muscles": [
+      "gastrocnemius",
+      "soleus"
+    ],
+    "joint_stress_points": [
+      "achilles_tendon"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_seated_calf_raise": {
+    "hevy_name": "Seated Calf Raise",
+    "aliases": [
+      "Seated Calf Raise (Machine)"
+    ],
+    "modality": "strength",
+    "movement_pattern": "ankle_plantarflexion",
+    "primary_muscles": [
+      "soleus"
+    ],
+    "joint_stress_points": [
+      "achilles_tendon"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "lengthened",
+    "stability": "machine",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_fhl_calf_raise": {
+    "hevy_name": "FHL Calf Raise",
+    "aliases": [],
+    "modality": "prehab",
+    "movement_pattern": "ankle_plantarflexion",
+    "primary_muscles": [
+      "soleus",
+      "gastrocnemius"
+    ],
+    "joint_stress_points": [
+      "toe_flexors",
+      "achilles_tendon"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    },
+    "hevy_custom": true
+  },
+  "ex_kot_calf_raise": {
+    "hevy_name": "KOT Calf Raise",
+    "aliases": [],
+    "modality": "prehab",
+    "movement_pattern": "ankle_plantarflexion",
+    "primary_muscles": [
+      "soleus",
+      "gastrocnemius"
+    ],
+    "joint_stress_points": [
+      "achilles_tendon",
+      "knee_patellar"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    },
+    "hevy_custom": true
+  },
+  "ex_patrick_step": {
+    "hevy_name": "Patrick Step",
+    "aliases": [],
+    "modality": "prehab",
+    "movement_pattern": "knee_prehab_isometric",
+    "primary_muscles": [
+      "quadriceps"
+    ],
+    "joint_stress_points": [
+      "knee_patellar"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    },
+    "hevy_custom": true
+  },
+  "ex_elephant_walk": {
+    "hevy_name": "Elephant Walk",
+    "aliases": [],
+    "modality": "mobility",
+    "movement_pattern": "mobility",
+    "primary_muscles": [
+      "hamstrings",
+      "tibialis_anterior"
+    ],
+    "joint_stress_points": [
+      "hamstring_insertion"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    },
+    "hevy_custom": true
+  },
+  "ex_backward_walk": {
+    "hevy_name": "Backward Walk",
+    "aliases": [
+      "Backwards Walking"
+    ],
+    "modality": "conditioning",
+    "movement_pattern": "locomotion_active_recovery",
+    "primary_muscles": [
+      "quadriceps",
+      "calves"
+    ],
+    "joint_stress_points": [
+      "knee_patellar"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "even",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "low",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_only"
+    },
+    "hevy_custom": true
+  },
+  "ex_toe_elevated_hold": {
+    "hevy_name": "Seated Dorsiflexion Band Hold",
+    "aliases": [],
+    "modality": "prehab",
+    "movement_pattern": "ankle_prehab",
+    "primary_muscles": [
+      "tibialis_anterior"
+    ],
+    "joint_stress_points": [
+      "ankle_anterior"
+    ],
+    "equipment": "resistance_band",
+    "resistance_profile": "even",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "isometric_hold"
+    },
+    "hevy_custom": true
+  },
+  "ex_ankle_circles": {
+    "hevy_name": "Ankle CARs",
+    "aliases": [
+      "Ankle Controlled Articular Rotations",
+      "Ankle Circles"
+    ],
+    "modality": "mobility",
+    "movement_pattern": "mobility",
+    "primary_muscles": [
+      "ankle_stabilizers"
+    ],
+    "joint_stress_points": [
+      "ankle_ligaments"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "even",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    },
+    "hevy_custom": true
+  },
+  "ex_l_sit": {
+    "hevy_name": "L-Sit Hold",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "trunk_isometric",
+    "primary_muscles": [
+      "core",
+      "hip_flexors",
+      "triceps"
+    ],
+    "joint_stress_points": [
+      "wrist",
+      "hip_flexor"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "even",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "high",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "isometric_hold"
+    }
+  },
+  "ex_stretching": {
+    "hevy_name": "Stretching",
+    "aliases": [],
+    "modality": "mobility",
+    "movement_pattern": "mobility",
+    "primary_muscles": [],
+    "joint_stress_points": [],
+    "equipment": "bodyweight",
+    "resistance_profile": "even",
+    "stability": "supported",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_swimming_walking": {
+    "hevy_name": "Pool Walking",
+    "aliases": [
+      "Pool Walking / Hydrotherapy"
+    ],
+    "modality": "conditioning",
+    "movement_pattern": "cyclical_locomotion_buoyant",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes"
+    ],
+    "joint_stress_points": [],
+    "equipment": "pool",
+    "resistance_profile": "even",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_only"
+    }
+  },
+  "ex_lateral_raise_cable": {
+    "hevy_name": "Lateral Raise (Cable)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "shoulder_abduction_isolation",
+    "primary_muscles": [
+      "deltoids"
+    ],
+    "joint_stress_points": [
+      "shoulder_ac_joint"
+    ],
+    "equipment": "cable",
+    "resistance_profile": "even",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_sled_push_pull": {
+    "hevy_name": "Sled Push/Pull",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "locomotion_conditioning",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes",
+      "calves"
+    ],
+    "joint_stress_points": [
+      "knee_patellar",
+      "achilles_tendon"
+    ],
+    "equipment": "other",
+    "resistance_profile": "even",
+    "stability": "free",
+    "systemic_fatigue": "moderate",
+    "skill_demand": "low",
+    "valsalva_risk": "moderate",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Exhale steadily through the effort with an open throat; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "low",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_only"
+    },
+    "hevy_custom": true
+  },
+  "ex_cable_crunch": {
+    "hevy_name": "Cable Crunch",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "trunk_flexion",
+    "primary_muscles": [
+      "core"
+    ],
+    "joint_stress_points": [
+      "lumbar_flexion"
+    ],
+    "equipment": "cable",
+    "resistance_profile": "even",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "low",
+      "torso_support": false,
+      "lumbar_shear_moment": "low",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_seated_leg_curl": {
+    "hevy_name": "Seated Leg Curl (Machine)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "knee_flexion_isolation",
+    "primary_muscles": [
+      "hamstrings"
+    ],
+    "joint_stress_points": [
+      "hamstring_insertion"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "lengthened",
+    "stability": "machine",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_side_plank": {
+    "hevy_name": "Side Plank",
+    "aliases": [],
+    "modality": "prehab",
+    "movement_pattern": "trunk_isometric",
+    "primary_muscles": [
+      "core",
+      "hip_abductors"
+    ],
+    "joint_stress_points": [
+      "shoulder_anterior"
+    ],
+    "equipment": "bodyweight",
+    "resistance_profile": "even",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "isometric_hold"
+    }
+  },
+  "ex_step_down": {
+    "hevy_name": "Step Down (Low Box)",
+    "aliases": [
+      "Step Down"
+    ],
+    "modality": "prehab",
+    "movement_pattern": "single_leg_knee_dominant",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes"
+    ],
+    "joint_stress_points": [
+      "knee_patellar"
+    ],
+    "equipment": "bench",
+    "resistance_profile": "lengthened",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "moderate",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "moderate",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "eccentric_moderate"
+    },
+    "hevy_custom": true
+  },
+  "ex_pendlay_row": {
+    "hevy_name": "Pendlay Row (Barbell)",
+    "aliases": [],
+    "modality": "strength",
+    "movement_pattern": "horizontal_pull",
+    "primary_muscles": [
+      "latissimus_dorsi",
+      "rhomboids",
+      "rear_deltoid",
+      "biceps"
+    ],
+    "joint_stress_points": [
+      "lower_back",
+      "biceps_tendon"
+    ],
+    "equipment": "barbell",
+    "resistance_profile": "shortened",
+    "stability": "free",
+    "systemic_fatigue": "high",
+    "skill_demand": "moderate",
+    "valsalva_risk": "high",
+    "high_intra_thoracic_pressure": true,
+    "vocal_safety_cue": "Open glottis — exhale continuously through the concentric; never hold breath against a closed throat.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "moderate",
+      "torso_support": false,
+      "lumbar_shear_moment": "high",
+      "knee_shear_vector": "zero",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_walking": {
+    "hevy_name": "Walking",
+    "aliases": [],
+    "modality": "conditioning",
+    "movement_pattern": "locomotion_active_recovery",
+    "primary_muscles": [
+      "calves",
+      "glutes"
+    ],
+    "joint_stress_points": [],
+    "equipment": "bodyweight",
+    "resistance_profile": "even",
+    "stability": "free",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "low",
+      "torso_support": false,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "low",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_hip_adduction_machine": {
+    "hevy_name": "Hip Adduction (Machine)",
+    "aliases": [
+      "Hip Adductor Machine",
+      "Seated Hip Adduction"
+    ],
+    "modality": "strength",
+    "movement_pattern": "hip_adduction_isolation",
+    "primary_muscles": [
+      "adductors"
+    ],
+    "joint_stress_points": [
+      "hip_labrum"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "lengthened",
+    "stability": "machine",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "low",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  },
+  "ex_hip_abduction_machine": {
+    "hevy_name": "Hip Abduction (Machine)",
+    "aliases": [
+      "Hip Abductor Machine",
+      "Seated Hip Abduction"
+    ],
+    "modality": "strength",
+    "movement_pattern": "hip_abduction_isolation",
+    "primary_muscles": [
+      "hip_abductors",
+      "glutes"
+    ],
+    "joint_stress_points": [
+      "hip_labrum"
+    ],
+    "equipment": "machine",
+    "resistance_profile": "shortened",
+    "stability": "machine",
+    "systemic_fatigue": "low",
+    "skill_demand": "low",
+    "valsalva_risk": "low",
+    "high_intra_thoracic_pressure": false,
+    "vocal_safety_cue": "Breathe continuously; no breath holding.",
+    "biomechanical_vectors": {
+      "axial_spinal_compression": "none",
+      "torso_support": true,
+      "lumbar_shear_moment": "none",
+      "knee_shear_vector": "low",
+      "shoulder_anterior_strain": "none",
+      "contraction_profile": "concentric_moderate"
+    }
+  }
+}

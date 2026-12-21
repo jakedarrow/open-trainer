@@ -1,0 +1,46 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      STATE_STORE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12'
+      - run: pip install ".[server]"
+      - run: python -m unittest discover -s tests -t . -q
+      - name: Verify installed package outside repo
+        run: |
+          cd "$RUNNER_TEMP"
+          trainer --help
+          trainer query --help > /dev/null
+          TRAINER_ATHLETE_ID=ci-check trainer selfcheck --offline
+          python -c "import trainer.server; from trainer import db, exercise_library as e; from pathlib import Path; assert e.load() and 'site-packages' in e.__file__ and list((Path(db.__file__).parent / 'migrations').glob('*.sql'))"
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12'
+      - run: pip install ruff==0.16.6
+      - run: ruff format --check .
+      - run: ruff check .

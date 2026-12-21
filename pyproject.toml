@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trainer"
+version = "0.1.0"
+description = "A personal trainer that reads your Apple Health and Hevy data"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "python-dotenv>=1.0,<2",
+    "requests>=2.32,<3",
+    "urllib3>=2.2,<3",
+    "psycopg2-binary>=2.9,<3",
+]
+
+[project.optional-dependencies]
+# The upload server's extra needs; matches requirements-upload.txt.
+server = ["gunicorn>=23.0,<24"]
+
+[project.scripts]
+trainer = "trainer.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+trainer = ["data/*.json", "migrations/*"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+extend-exclude = ["legacy/", "tmp/", "node_modules/"]
+force-exclude = true
+required-version = "==0.16.6"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B", "DTZ", "BLE"]

@@ -1,0 +1,19 @@
+# Secrets and local athlete configuration
+.env
+.env.*
+!.env.example
+trainer.toml
+AGENTS.local.md
+token.json
+credentials.json
+/data/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+dist/
+build/
+.ruff_cache/
+.DS_Store

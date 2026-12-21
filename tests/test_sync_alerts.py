@@ -1,0 +1,431 @@
+import copy
+from datetime import datetime, timedelta, timezone
+import unittest
+from unittest.mock import Mock
+from trainer.sync_alerts import (
+    KEY,
+    AlertAPI,
+    alert_text,
+    new_state,
+    observe,
+    evaluate,
+    deliver,
+    tick,
+    set_offline,
+)
+
+NOW = datetime(2026, 11, 3, 18, tzinfo=timezone.utc)  # 10am Pacific
+
+
+def data(apple_age=0, hevy_age=0, failures=0, failure_kind=None):
+    return dict(
+        healthkit=dict(
+            last_success=(NOW - timedelta(hours=apple_age)).isoformat(),
+            failure_kind=failure_kind,
+        ),
+        hevy=dict(
+            last_success=(NOW - timedelta(hours=hevy_age)).isoformat(),
+            failures=failures,
+        ),
+    )
+
+
+def initial():
+    return new_state(NOW - timedelta(days=7), "channel", "user")
+
+
+def step(state, now=NOW, rows=None):
+    return evaluate(state, observe(rows or data(apple_age=60), state, now), now)
+
+
+class API:
+    def __init__(self):
+        self.sent = []
+        self.edits = []
+        self.history = []
+        self.fail = None
+        self.saves = []
+
+    def cursor(self):
+        return "0"
+
+    def send(self, incident, content):
+        assert (
+            self.saves[-1]["incidents"][incident["source"]]["delivery"] == "attempted"
+        )
+        if self.fail == "before":
+            raise TimeoutError()
+        if self.fail == "rate":
+            raise RuntimeError("discord_http_429")
+        m = dict(id=str(len(self.sent) + 1), incident=incident["id"])
+        self.sent.append(content)
+        self.history.append(m)
+        if self.fail == "after":
+            raise TimeoutError()
+        return m
+
+    def find(self, incident):
+        return next((m for m in self.history if m["incident"] == incident["id"]), None)
+
+    def update(self, incident, recovered=True):
+        self.edits.append((incident["id"], recovered))
+
+    def save(self, state):
+        self.saves.append(copy.deepcopy(state))
+
+
+def send(state, api, now=NOW, zone="America/Los_Angeles"):
+    return deliver(state, api, api.save, now, zone)
+
+
+class AlertTests(unittest.TestCase):
+    def test_normal_delays_and_zero_workouts_do_not_alert(self):
+        s = initial()
+        for rows in (data(47, 23), data(0, 0, failures=8), data(0, 100, failures=0)):
+            updated = step(s, rows=rows)
+            self.assertEqual(updated["incidents"], {})
+        self.assertEqual(observe(data(0, 100, 0), s, NOW)["hevy"]["health"], "unknown")
+
+    def test_suspect_then_confirm_six_hours_later_not_repeated_immediate_checks(self):
+        s = step(initial())
+        api = API()
+        self.assertFalse(s["incidents"]["healthkit"]["confirmed"])
+        self.assertEqual(send(s, api)["sent"], 0)
+        s = step(s)
+        self.assertEqual(send(s, api)["sent"], 0)
+        s = step(s, NOW + timedelta(hours=6))
+        self.assertEqual(send(s, api, NOW + timedelta(hours=6))["sent"], 1)
+        for h in (7, 24, 48, 100):
+            s = step(s, NOW + timedelta(hours=h))
+            send(s, api, NOW + timedelta(hours=h))
+        self.assertEqual(len(api.sent), 1)
+
+    def test_recovery_before_confirmation_cancels_suspicion(self):
+        s = step(initial())
+        s = step(s, NOW + timedelta(hours=6), data())
+        self.assertNotIn("healthkit", s["incidents"])
+        self.assertEqual(send(s, API(), NOW + timedelta(hours=6))["sent"], 0)
+
+    def test_quiet_queue_is_rechecked_and_cancelled_when_fresh(self):
+        s = step(initial())
+        t = NOW + timedelta(hours=12)  # 10pm Pacific
+        s = step(s, t)
+        api = API()
+        self.assertEqual(send(s, api, t)["sent"], 0)
+        t += timedelta(hours=10)
+        s = step(s, t, data())
+        self.assertEqual(send(s, api, t)["sent"], 0)
+        self.assertEqual(api.sent, [])
+
+    def test_timezone_not_runner_clock_controls_quiet_hours(self):
+        s = step(step(initial()), NOW + timedelta(hours=6))
+        api = API()
+        # midnight UTC is 1pm New Zealand, while another zone is asleep.
+        self.assertEqual(
+            send(s, api, NOW + timedelta(hours=6), "Pacific/Auckland")["sent"], 1
+        )
+
+    def test_offline_interval_does_not_count_toward_confirmation(self):
+        s = step(initial())
+        s["offline_until"] = (NOW + timedelta(hours=24)).isoformat()
+        s = step(s, NOW + timedelta(hours=12))
+        self.assertEqual(s["incidents"], {})
+        t = NOW + timedelta(hours=25)
+        s = step(s, t)
+        self.assertFalse(s["incidents"]["healthkit"]["confirmed"])
+        self.assertEqual(send(s, API(), t)["sent"], 0)
+
+    def test_offline_configuration_clears_suspicion_even_without_a_worker_tick(self):
+        s = step(initial())
+        s = set_offline(s, NOW + timedelta(hours=24), NOW)
+        t = NOW + timedelta(hours=25)
+        s = step(s, t)
+        self.assertFalse(s["incidents"]["healthkit"]["confirmed"])
+        s["incidents"]["healthkit"]["delivery"] = "uncertain"
+        s = set_offline(s, t + timedelta(hours=24), t)
+        self.assertEqual(s["incidents"]["healthkit"]["delivery"], "uncertain")
+        with self.assertRaises(ValueError):
+            set_offline(s, NOW, t)
+
+    def test_offline_until_without_a_time_zone_is_rejected(self):
+        # A naive --until would be compared against an aware "now"; refuse it.
+        s = initial()
+        for until in ("2026-11-04T18:00:00", datetime(2026, 11, 4, 18)):  # noqa: DTZ001 - naive on purpose: the test checks naive input
+            with self.assertRaisesRegex(ValueError, "aware_time_required"):
+                set_offline(s, until, NOW)
+
+    def test_naive_time_in_stored_state_is_rejected_not_misread(self):
+        s = initial()
+        s["offline_until"] = "2026-11-04T18:00:00"
+        with self.assertRaisesRegex(ValueError, "aware_time_required"):
+            step(s, NOW)
+
+    def test_recovery_edit_no_ping_and_flapping_reuses_same_incident(self):
+        t = NOW + timedelta(hours=6)
+        s = step(step(initial()), t)
+        api = API()
+        send(s, api, t)
+        iid = s["incidents"]["healthkit"]["id"]
+        t += timedelta(hours=1)
+        s = step(s, t, data())
+        send(s, api, t)
+        self.assertEqual(api.edits, [(iid, True)])
+        t += timedelta(hours=1)
+        s = step(s, t)
+        send(s, api, t)
+        self.assertEqual(api.edits[-1], (iid, False))
+        self.assertEqual(len(api.sent), 1)
+        t += timedelta(hours=1)
+        s = step(s, t, data())
+        send(s, api, t)
+        self.assertEqual(api.edits[-1], (iid, True))
+        t += timedelta(hours=24)
+        # Use an actual fresh export at that later observation (not future evidence).
+        fresh = dict(
+            healthkit={"last_success": t.isoformat()},
+            hevy={"last_success": t.isoformat(), "failures": 0},
+        )
+        s = step(s, t, fresh)
+        self.assertNotIn("healthkit", s["incidents"])
+        later = t + timedelta(hours=54)
+        s = step(s, later, fresh)
+        self.assertNotEqual(s["incidents"]["healthkit"]["id"], iid)
+
+    def test_accept_then_timeout_recovers_without_second_post(self):
+        t = NOW + timedelta(hours=6)
+        s = step(step(initial()), t)
+        api = API()
+        api.fail = "after"
+        self.assertEqual(send(s, api, t)["uncertain"], 1)
+        api.fail = None
+        send(s, api, t)
+        self.assertEqual(len(api.sent), 1)
+        self.assertEqual(s["incidents"]["healthkit"]["delivery"], "sent")
+
+    def test_absent_history_after_ambiguous_send_never_blindly_retries(self):
+        t = NOW + timedelta(hours=6)
+        s = step(step(initial()), t)
+        api = API()
+        api.fail = "before"
+        send(s, api, t)
+        api.fail = None
+        for _ in range(3):
+            self.assertEqual(send(s, api, t)["uncertain"], 1)
+        self.assertEqual(api.sent, [])
+
+    def test_recovered_ambiguous_post_still_reconciles_and_edits(self):
+        t = NOW + timedelta(hours=6)
+        s = step(step(initial()), t)
+        api = API()
+        api.fail = "after"
+        send(s, api, t)
+        t += timedelta(hours=1)
+        s = step(s, t, data())
+        api.fail = None
+        send(s, api, t)
+        self.assertEqual(len(api.sent), 1)
+        self.assertEqual(len(api.edits), 1)
+
+    def test_only_definite_rate_limit_retries(self):
+        t = NOW + timedelta(hours=6)
+        s = step(step(initial()), t)
+        api = API()
+        api.fail = "rate"
+        send(s, api, t)
+        self.assertEqual(s["incidents"]["healthkit"]["delivery"], "pending")
+        api.fail = None
+        self.assertEqual(send(s, api, t)["sent"], 1)
+
+    def test_hevy_requires_stale_success_and_multiple_failures(self):
+        s = initial()
+        self.assertEqual(step(s, rows=data(0, 25, 1))["incidents"], {})
+        self.assertIn("hevy", step(s, rows=data(0, 25, 2))["incidents"])
+        self.assertEqual(step(s, rows=data(0, 23, 2))["incidents"], {})
+
+    def test_unknown_evidence_cannot_confirm_or_deliver_old_suspicion(self):
+        s = step(initial(), rows=data(0, 25, 2))
+        t = NOW + timedelta(hours=6)
+        s = step(s, t, data(0, 25, 0))
+        self.assertEqual(send(s, API(), t)["sent"], 0)
+        s = step(s, t, data(0, 25, 2))
+        self.assertFalse(s["incidents"]["hevy"]["confirmed"])
+
+    def test_failure_messages_distinguish_server_and_phone(self):
+        for cause, expected in [
+            ("import_failure", "no phone troubleshooting"),
+            ("upload_missing", "tap"),
+            ("upload_rejected", "rejected"),
+        ]:
+            s = step(initial(), rows=data(60, 0, 0, cause))
+            t = NOW + timedelta(hours=6)
+            s = step(s, t, data(60, 0, 0, cause))
+            api = API()
+            send(s, api, t)
+            self.assertIn(expected, api.sent[0])
+
+    def test_server_side_messages_point_to_the_coaching_session(self):
+        last = NOW.isoformat()
+        for incident, expected in [
+            (
+                dict(source="hevy", last_success=last),
+                "ask the coaching session to inspect the Hevy connection",
+            ),
+            (
+                dict(source="healthkit", cause="import_failure", last_success=last),
+                "Ask the coaching session to inspect the trainer import service",
+            ),
+            (
+                dict(source="healthkit", cause="upload_rejected", last_success=last),
+                "share any error with the coaching session if it persists",
+            ),
+        ]:
+            text = alert_text(incident, "America/Los_Angeles")
+            self.assertIn(expected, text)
+            self.assertNotIn("Codex", text)
+
+    def test_disabled_and_dry_run_do_not_touch_discord_or_persist(self):
+        store = Mock()
+        api = Mock()
+        store.root.return_value = {}
+        self.assertEqual(tick(store, api, NOW)["status"], "disabled")
+        api.check.assert_not_called()
+        api.channel = "channel"
+        api.user = "user"
+        store.root.return_value = {KEY: initial()}
+        store.evidence.return_value = data(60)
+        r = tick(store, api, NOW, dry_run=True)
+        self.assertEqual(r["status"], "dry_run")
+        store.save.assert_not_called()
+        api.check.assert_not_called()
+        api.request.assert_not_called()
+
+    def test_healthy_tick_writes_only_monitor_state_and_never_calls_discord(self):
+        store = Mock()
+        api = Mock(channel="channel", user="user")
+        root = {KEY: initial(), "unrelated": {"keep": True}}
+        store.root.return_value = copy.deepcopy(root)
+        store.evidence.return_value = data()
+        result = tick(store, api, NOW)
+        self.assertEqual(result["sent"], 0)
+        store.save.assert_called_once()
+        self.assertNotIn("unrelated", store.save.call_args.args[0])
+        api.check.assert_not_called()
+        api.request.assert_not_called()
+        self.assertEqual(root["unrelated"], {"keep": True})
+
+    def test_scope_mismatch_refuses_delivery(self):
+        store = Mock()
+        store.root.return_value = {KEY: initial()}
+        api = Mock()
+        api.channel = "wrong"
+        api.user = "user"
+        with self.assertRaises(ValueError):
+            tick(store, api, NOW)
+        store.evidence.assert_not_called()
+
+    def test_unknown_after_ambiguous_send_does_not_claim_recovery(self):
+        t = NOW + timedelta(hours=6)
+        s = step(step(initial()), t)
+        api = API()
+        api.fail = "after"
+        send(s, api, t)
+        rows = data()
+        rows["healthkit"]["last_success"] = (t + timedelta(days=1)).isoformat()
+        s = step(s, t, rows)
+        api.fail = None
+        send(s, api, t)
+        self.assertEqual(api.edits, [])
+        self.assertEqual(s["incidents"]["healthkit"]["delivery"], "sent")
+
+    def test_bot_history_reconciliation_does_not_trust_user_markers(self):
+        api = Mock()
+        api.bot_id = "bot"
+        incident = dict(id="incident", history_after="0")
+        rows = [
+            dict(
+                id="1",
+                author={"id": "user"},
+                embeds=[{"footer": {"text": "PT sync alert incident"}}],
+            ),
+            dict(
+                id="2",
+                author={"id": "bot"},
+                embeds=[{"footer": {"text": "PT sync alert other"}}],
+            ),
+        ]
+        api.messages.return_value = rows
+        self.assertIsNone(AlertAPI(api).find(incident))
+        rows.append(
+            dict(
+                id="3",
+                author={"id": "bot"},
+                embeds=[{"footer": {"text": "PT sync alert incident"}}],
+            )
+        )
+        self.assertEqual(AlertAPI(api).find(incident)["id"], "3")
+
+    def test_payloads_only_mention_owner_once_and_recovery_has_no_mentions(self):
+        api = Mock(channel="channel", user="user")
+        client = AlertAPI(api)
+        i = dict(id="id", source="healthkit", message_id="1")
+        client.send(i, "missing")
+        payload = api.request.call_args.kwargs["json"]
+        self.assertEqual(payload["allowed_mentions"]["users"], ["user"])
+        self.assertTrue(payload["enforce_nonce"])
+        client.update(i)
+        payload = api.request.call_args.kwargs["json"]
+        self.assertEqual(payload["allowed_mentions"]["users"], [])
+        self.assertNotIn("<@", payload["content"])
+
+
+class WorkerIntegrationTests(unittest.TestCase):
+    def run_worker(self, review_error=False, alert_error=False, dry_run=False):
+        from unittest.mock import patch
+        from trainer.commands import run_workout_reviews as worker
+
+        env = dict(
+            DATABASE_URL="postgresql://example.invalid/test",
+            DISCORD_BOT_TOKEN="test",
+            DISCORD_CHANNEL_ID="channel",
+            DISCORD_ATHLETE_USER_ID="user",
+            TRAINER_ATHLETE_ID="alex",
+        )
+        db = Mock()
+        db.get_cursor.return_value.__enter__ = Mock(return_value=Mock())
+        db.get_cursor.return_value.__exit__ = Mock(return_value=False)
+        db.get_cursor.return_value.__enter__.return_value.fetchone.return_value = {
+            "acquired": True
+        }
+        with (
+            patch.dict("os.environ", env, clear=True),
+            patch("sys.argv", ["worker"] + (["--dry-run"] if dry_run else [])),
+            patch.object(worker, "Database", return_value=db),
+            patch("trainer.migrate.check"),
+            patch.object(worker, "DiscordAPI"),
+            patch.object(
+                worker,
+                "tick",
+                side_effect=RuntimeError() if review_error else None,
+                return_value={"status": "completed"},
+            ) as review,
+            patch(
+                "trainer.sync_alerts.tick",
+                side_effect=RuntimeError() if alert_error else None,
+                return_value={"status": "completed"},
+            ) as alerts,
+            patch("builtins.print"),
+        ):
+            code = worker.main()
+            review.assert_called_once()
+            alerts.assert_called_once()
+            self.assertEqual(alerts.call_args.kwargs["dry_run"], dry_run)
+            return code
+
+    def test_alert_pass_runs_when_review_fails(self):
+        self.assertEqual(self.run_worker(review_error=True), 1)
+
+    def test_alert_failure_does_not_prevent_review(self):
+        self.assertEqual(self.run_worker(alert_error=True), 1)
+
+    def test_cloud_dry_run_propagates_to_both_passes(self):
+        self.assertEqual(self.run_worker(dry_run=True), 0)
