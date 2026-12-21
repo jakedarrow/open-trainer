@@ -1,0 +1,56 @@
+# Settings for one athlete's trainer. Copy to trainer.toml, or point
+# TRAINER_CONFIG at your copy. Secrets (database URL, API keys, bot tokens,
+# upload token hash) never go here: put them in the environment or in a .env
+# next to this file.
+# Goals, injuries, equipment and targets live in PostgreSQL, not here.
+
+# The settings format this file is written for.
+schema = 1
+
+[athlete]
+# The athlete_id every database row is stored under (required).
+# Overridden by TRAINER_ATHLETE_ID.
+id = "your-athlete-id"
+# Display name, IANA time zone and preferred weight unit ("lb" or "kg").
+name = "Alex"
+time_zone = "America/Los_Angeles"
+units = "lb"
+
+[discord]
+# Optional channel and user IDs. Overridden by DISCORD_CHANNEL_ID,
+# NUTRITION_CHANNEL_ID, DISCORD_OPS_CHANNEL_ID and DISCORD_ATHLETE_USER_ID.
+coach_channel_id = "000000000000000001"
+nutrition_channel_id = "000000000000000002"
+ops_channel_id = "000000000000000003"
+athlete_user_id = "000000000000000004"
+
+[health]
+# Direct phone uploads are the supported Apple Health transport.
+# Overridden by APPLE_HEALTH_TRANSPORT and HEALTH_UPLOAD_ATHLETE.
+transport = "direct"
+upload_athlete = "your-athlete-id"
+
+[bodyweight]
+# Morning weigh-in prompt window. Overridden by BODYWEIGHT_PROMPT_ENABLED,
+# BODYWEIGHT_PROMPT_TIME and BODYWEIGHT_PROMPT_DEADLINE.
+prompt = false
+prompt_time = "07:30"
+deadline = "10:30"
+
+[food_log]
+# Evening food-log reminder window. Overridden by FOOD_LOG_REMINDER_ENABLED,
+# FOOD_LOG_REMINDER_TIME and FOOD_LOG_REMINDER_DEADLINE.
+reminder = false
+reminder_time = "20:45"
+deadline = "21:45"
+
+[features]
+# Post a brief heads-up when an easy run looks harder than prescribed.
+# Overridden by RUN_INTENSITY_HEADS_UP_ENABLED.
+run_intensity_heads_up = false
+
+[ops]
+# Optional operational status targets for `trainer query ... --include-ops`.
+# Overridden by TRAINER_OPS_GITHUB_REPO and TRAINER_OPS_UPLOAD_HEALTH_URL.
+github_repo = "owner/your-setup-repo"
+upload_health_url = "https://your-upload-server.example.com/healthz"

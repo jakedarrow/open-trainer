@@ -1,0 +1,86 @@
+{
+  "note": "Synthetic messages in Discord API shape for history-search tests. Not real data.",
+  "channel_id": "900000000000000001",
+  "athlete_id": "100000000000000001",
+  "bot_id": "200000000000000002",
+  "messages": [
+    {
+      "id": "1574243087155200000",
+      "channel_id": "900000000000000001",
+      "type": 0,
+      "timestamp": "2026-11-23T02:00:00+00:00",
+      "author": {
+        "id": "100000000000000001",
+        "username": "athlete"
+      },
+      "content": "Synthetic: easy week so far, nothing to report."
+    },
+    {
+      "id": "1574839517184000000",
+      "channel_id": "900000000000000001",
+      "type": 0,
+      "timestamp": "2026-11-24T17:30:00+00:00",
+      "author": {
+        "id": "200000000000000002",
+        "username": "trainer-bot",
+        "bot": true
+      },
+      "content": "Synthetic check-in: how did Tuesday's lift go? What was your overall effort, from 0–10?"
+    },
+    {
+      "id": "1574955279974400000",
+      "channel_id": "900000000000000001",
+      "type": 0,
+      "timestamp": "2026-11-25T01:10:00+00:00",
+      "author": {
+        "id": "100000000000000001",
+        "username": "athlete"
+      },
+      "content": "Synthetic: swapped bench for dumbbell press, left shoulder felt pinchy"
+    },
+    {
+      "id": "1575165414604800000",
+      "channel_id": "900000000000000001",
+      "type": 0,
+      "timestamp": "2026-11-25T15:05:00+00:00",
+      "author": {
+        "id": "100000000000000001",
+        "username": "athlete"
+      },
+      "content": "Synthetic: shoulder fine this morning, effort was 7"
+    },
+    {
+      "id": "1575165666263040000",
+      "channel_id": "900000000000000001",
+      "type": 0,
+      "timestamp": "2026-11-25T15:06:00+00:00",
+      "author": {
+        "id": "300000000000000003",
+        "username": "someone-else"
+      },
+      "content": "Synthetic: unrelated shoulder chat from another member"
+    },
+    {
+      "id": "1575345350246400000",
+      "channel_id": "900000000000000001",
+      "type": 0,
+      "timestamp": "2026-11-26T03:00:00+00:00",
+      "author": {
+        "id": "100000000000000001",
+        "username": "athlete"
+      },
+      "content": "Synthetic: dinner plans tonight"
+    },
+    {
+      "id": "1575904031539200000",
+      "channel_id": "900000000000000001",
+      "type": 0,
+      "timestamp": "2026-11-27T16:00:00+00:00",
+      "author": {
+        "id": "100000000000000001",
+        "username": "athlete"
+      },
+      "content": "Synthetic: knee a bit stiff after the run"
+    }
+  ]
+}
