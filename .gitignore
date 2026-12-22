@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 trainer.toml
+ATHLETE.md
 AGENTS.local.md
 token.json
 credentials.json

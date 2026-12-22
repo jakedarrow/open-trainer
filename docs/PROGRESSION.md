@@ -25,7 +25,8 @@ usual. Nothing changes Hevy, Calendar or the Watch on its own.
    purpose for that body region.
 3. **Athlete-specific constraints hold in every block.** Enforce any personal
    effort caps, rep floors, breathing cues, or joint limits recorded in
-   `AGENTS.local.md` and `goals` / `training_environment` before applying the
+   `goals` (`coaching_preferences.training_constraints`) and `training_environment`
+   before applying the
    default tables.
 4. **A week drafted before its last lift writes that lift's increase as a
    condition** in the exercise note, using the lift's own target effort:
@@ -108,7 +109,8 @@ row for its first 1–2 sessions, then its region's row.
 | **Strength** | Dedicated strength blocks (subject to athlete effort caps) | 3–6 | 6–10 | 10–15 |
 | **Taper, lighter week, illness return** | Race tapers, deloads, post-illness return | Keep the range; cut sets and leave more in reserve. No new weights. | same | same |
 
-Athlete-specific constraints in `AGENTS.local.md` and `goals` override the
+Athlete-specific constraints in `goals` (`coaching_preferences.training_constraints`)
+override the
 table above (for example personal rep floors on specific joint groups, or
 effort ceilings on heavy compounds).
 
@@ -126,7 +128,7 @@ a new range is not read as an overshoot.
 ## The smallest loadable step
 
 Use the smallest increment the athlete can load on that exercise (recorded in
-`AGENTS.local.md` or `training_environment`, or inferred from Hevy logs and
+`training_environment`, or inferred from workout logs and
 confirmed with the athlete when unsure). Typical defaults:
 
 | Equipment | Typical smallest step |
