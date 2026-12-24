@@ -45,6 +45,7 @@ RESOURCES = (
     "runs",
     "adherence",
     "progression",
+    "metrics",
 )
 WORKOUT_COLUMNS = "source,external_id,workout_type,start_time,end_time,duration_min,distance_meters,avg_heart_rate_bpm,avg_power_watts,avg_cadence_spm,notes"
 SET_COLUMNS = "source,external_id,workout_external_id,exercise_title,weight_kg,reps,rpe,set_type,set_order,performed_at"
@@ -75,6 +76,8 @@ class TrainerQueries:
         modality="strength",
         location=None,
         proposed_entries=None,
+        baseline="trained",
+        mode="current",
     ):
         if resource not in RESOURCES:
             raise ValueError("unknown_query")
@@ -112,13 +115,17 @@ class TrainerQueries:
                     rows = [dict(x) for x in c.fetchall()]
                     truncated = len(rows) > 500
                     rows = rows[:500]
-                    ids = [w["external_id"] for w in rows if w["source"] == "hevy"]
+                    from trainer.trainer_core import LIFT_SOURCES, is_lift_source
+
+                    ids = [
+                        w["external_id"] for w in rows if is_lift_source(w["source"])
+                    ]
                     sets = []
                     if ids:
                         c.execute(
-                            f"""SELECT {SET_COLUMNS} FROM lift_set WHERE athlete_id=%s AND source='hevy'
+                            f"""SELECT {SET_COLUMNS} FROM lift_set WHERE athlete_id=%s AND source=ANY(%s)
                             AND workout_external_id=ANY(%s) ORDER BY performed_at DESC,external_id LIMIT 10001""",
-                            (self.athlete, ids),
+                            (self.athlete, list(LIFT_SOURCES), ids),
                         )
                         sets = [dict(x) for x in c.fetchall()]
                         truncated = truncated or len(sets) > 10000
@@ -193,14 +200,14 @@ class TrainerQueries:
                     # Exact title matching (case-insensitive), never a cable-to-barbell conversion.
                     c.execute(
                         """WITH selected AS (
-                        SELECT DISTINCT w.external_id,w.start_time,w.end_time FROM workout w
+                        SELECT DISTINCT w.source,w.external_id,w.start_time,w.end_time FROM workout w
                         JOIN lift_set s ON s.athlete_id=w.athlete_id AND s.source=w.source AND s.workout_external_id=w.external_id
-                        WHERE w.athlete_id=%s AND w.source='hevy' AND w.start_time>=%s AND w.end_time<=%s
+                        WHERE w.athlete_id=%s AND w.source IN ('opentrainer','hevy') AND w.start_time>=%s AND w.end_time<=%s
                           AND lower(s.exercise_title)=lower(%s)
                         ORDER BY w.start_time DESC,w.external_id LIMIT %s)
-                        SELECT s.external_id,s.workout_external_id,s.exercise_title,s.weight_kg,s.reps,s.rpe,s.set_type,s.set_order,
-                               w.start_time,w.end_time FROM selected w JOIN lift_set s ON s.workout_external_id=w.external_id
-                        WHERE s.athlete_id=%s AND s.source='hevy' AND lower(s.exercise_title)=lower(%s)
+                        SELECT s.source,s.external_id,s.workout_external_id,s.exercise_title,s.weight_kg,s.reps,s.rpe,s.set_type,s.set_order,
+                               w.start_time,w.end_time FROM selected w JOIN lift_set s ON s.source=w.source AND s.workout_external_id=w.external_id
+                        WHERE s.athlete_id=%s AND s.source IN ('opentrainer','hevy') AND lower(s.exercise_title)=lower(%s)
                         ORDER BY w.start_time DESC,s.external_id LIMIT 2001""",
                         (self.athlete, start, now, name, limit, self.athlete, name),
                     )
@@ -214,7 +221,7 @@ class TrainerQueries:
                     tables = ["workout", "lift_set"]
                     refs = sorted(
                         {
-                            "workout:hevy:" + r["workout_external_id"]
+                            f"workout:{r.get('source', 'hevy')}:{r['workout_external_id']}"
                             for r in rows[:2000]
                         }
                     )
@@ -482,6 +489,28 @@ class TrainerQueries:
                     data = {"sessions": rows[:limit]}
                     tables = ["bot_state.post_workout_review_v1"]
                     refs = [r["evidence_ref"] for r in rows[:limit]]
+                elif resource == "metrics":
+                    from trainer import metrics_overview
+
+                    data = metrics_overview.build_metrics_overview(
+                        c,
+                        self.athlete,
+                        window_days=days,
+                        baseline=baseline,
+                        mode=mode,
+                        now=now,
+                    )
+                    tables = [
+                        "athlete",
+                        "workout",
+                        "lift_set",
+                        "daily_metrics",
+                        "food_log",
+                        "bot_state.bodyweight_v1",
+                        "bot_state.post_workout_review_v1",
+                        "bot_state.athlete_goals_v1",
+                    ]
+                    refs = [f"metrics:{days}d:{baseline}:{mode}"]
                 else:
                     window = None
                     c.execute(
@@ -612,12 +641,14 @@ class TrainerQueries:
             )
         if not patterns and not muscles:
             raise ValueError("options_slot_required")
+        from trainer.trainer_core import LIFT_SOURCES
+
         c.execute(
             """SELECT s.exercise_title, count(DISTINCT s.workout_external_id) AS sessions FROM lift_set s
             JOIN workout w ON w.athlete_id=s.athlete_id AND w.source=s.source AND w.external_id=s.workout_external_id
-            WHERE s.athlete_id=%s AND s.source='hevy' AND w.start_time>=%s AND w.end_time<=%s
+            WHERE s.athlete_id=%s AND s.source=ANY(%s) AND w.start_time>=%s AND w.end_time<=%s
             GROUP BY s.exercise_title""",
-            (self.athlete, start, now),
+            (self.athlete, list(LIFT_SOURCES), start, now),
         )
         index = exercise_library.name_index(library)
         recent, unresolved = {}, []
@@ -647,14 +678,13 @@ class TrainerQueries:
         """Tracked phases with what the next step still needs; untracked active concerns."""
         from trainer import exercise_library
         from trainer.injury_phases import (
-            HEVY_REF,
             RUN_REF,
             checkin_evidence,
             eligibility,
             run_loads,
             session_loads,
         )
-        from trainer.trainer_core import kind
+        from trainer.trainer_core import LIFT_SOURCES, kind
 
         book = state_store.injury_phases(c, self.athlete)
         tracked = phase_records({KEY_PHASES: book})
@@ -669,15 +699,16 @@ class TrainerQueries:
         if open_records:
             since = min(r["phase_since"] for r in open_records)
             c.execute(
-                """SELECT w.external_id,(w.start_time AT TIME ZONE %s)::date AS day,s.exercise_title
+                """SELECT w.source, w.external_id,(w.start_time AT TIME ZONE %s)::date AS day,s.exercise_title
                 FROM workout w JOIN lift_set s ON s.athlete_id=w.athlete_id AND s.source=w.source
                   AND s.workout_external_id=w.external_id
-                WHERE w.athlete_id=%s AND w.source='hevy' AND (w.start_time AT TIME ZONE %s)::date>=%s""",
-                (zone, self.athlete, zone, since),
+                WHERE w.athlete_id=%s AND w.source=ANY(%s) AND (w.start_time AT TIME ZONE %s)::date>=%s""",
+                (zone, self.athlete, list(LIFT_SOURCES), zone, since),
             )
             for row in c.fetchall():
+                ref = f"workout:{row.get('source', 'hevy')}:{row['external_id']}"
                 entry = sessions.setdefault(
-                    row["external_id"], {"date": str(row["day"]), "titles": set()}
+                    ref, {"date": str(row["day"]), "titles": set()}
                 )
                 entry["titles"].add(row["exercise_title"])
             # Apple Health runs load a concern through the library's running entries.
@@ -703,8 +734,8 @@ class TrainerQueries:
         result = []
         for r in sorted(tracked.values(), key=lambda x: x["concern_id"]):
             candidates = sorted(
-                HEVY_REF + wid
-                for wid, e in sessions.items()
+                ref
+                for ref, e in sessions.items()
                 if e["date"] >= r["phase_since"]
                 and session_loads(r, e["titles"], library, index)
             )

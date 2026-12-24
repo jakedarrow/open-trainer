@@ -15,6 +15,7 @@ import logging
 import os
 from pathlib import Path
 import tempfile
+from urllib.parse import parse_qs
 from uuid import UUID
 
 from psycopg2.extras import RealDictCursor
@@ -227,6 +228,13 @@ def create_app(db=None, token_hash=None, athlete=None):
                 ("/v1/checkins/pending", "GET"),
                 ("/v1/checkins/reply", "POST"),
                 ("/v1/bodyweight", "POST"),
+                ("/v1/exercises", "GET"),
+                ("/v1/lifts/workouts", "POST"),
+                ("/v1/lifts/history", "GET"),
+                ("/v1/runs/history", "GET"),
+                ("/v1/nutrition/today", "GET"),
+                ("/v1/nutrition/log", "POST"),
+                ("/v1/metrics/overview", "GET"),
             }:
                 raise UploadError(404, "not_found")
             else:
@@ -259,6 +267,37 @@ def create_app(db=None, token_hash=None, athlete=None):
                         payload = mobile_api.read_pending_checkins(
                             database, target_athlete
                         )
+                    elif path == "/v1/exercises":
+                        payload = mobile_api.read_exercises(database, target_athlete)
+                    elif path == "/v1/lifts/history":
+                        qs = parse_qs(environ.get("QUERY_STRING", ""))
+                        limit = (qs.get("limit") or ["20"])[0]
+                        ex_id = (qs.get("exercise_id") or [None])[0]
+                        payload = mobile_api.read_lifts_history(
+                            database, target_athlete, limit=limit, exercise_id=ex_id
+                        )
+                    elif path == "/v1/runs/history":
+                        qs = parse_qs(environ.get("QUERY_STRING", ""))
+                        limit = (qs.get("limit") or ["20"])[0]
+                        payload = mobile_api.read_runs_history(
+                            database, target_athlete, limit=limit
+                        )
+                    elif path == "/v1/nutrition/today":
+                        payload = mobile_api.read_nutrition_today(
+                            database, target_athlete
+                        )
+                    elif path == "/v1/metrics/overview":
+                        qs = parse_qs(environ.get("QUERY_STRING", ""))
+                        window = (qs.get("window") or ["90d"])[0]
+                        baseline = (qs.get("baseline") or ["trained"])[0]
+                        mode = (qs.get("mode") or ["current"])[0]
+                        payload = mobile_api.read_metrics_overview(
+                            database,
+                            target_athlete,
+                            window=window,
+                            baseline=baseline,
+                            mode=mode,
+                        )
                     else:
                         payload = read_running_workouts(database, target_athlete)
                 else:
@@ -274,6 +313,8 @@ def create_app(db=None, token_hash=None, athlete=None):
                     max_len = (
                         MAX_BODY
                         if path == "/v1/health/batches"
+                        else mobile_api.MAX_LIFT_WORKOUT_BODY
+                        if path == "/v1/lifts/workouts"
                         else mobile_api.MAX_CHECKIN_BODY
                         if path == "/v1/checkins/reply"
                         else mobile_api.MAX_BODYWEIGHT_BODY
@@ -290,6 +331,14 @@ def create_app(db=None, token_hash=None, athlete=None):
                     target_athlete = athlete or upload_athlete()
                     if path == "/v1/health/batches":
                         payload = import_batch(database, target_athlete, body)
+                    elif path == "/v1/lifts/workouts":
+                        payload = mobile_api.record_lift_workout(
+                            database, target_athlete, body
+                        )
+                    elif path == "/v1/nutrition/log":
+                        payload = mobile_api.record_food_log(
+                            database, target_athlete, body
+                        )
                     elif path == "/v1/checkins/reply":
                         payload = mobile_api.record_checkin_reply(
                             database, target_athlete, body
