@@ -32,10 +32,16 @@ Start locally with:
     gunicorn health_upload_server:application --bind 127.0.0.1:8080 --workers 1 --threads 4 --timeout 120
 
 Render terminates TLS and supplies the HTTPS URL. `/healthz` is a liveness
-check, not an assertion that the database is reachable. Request bodies are
+check, not an assertion that the database is reachable. `/readyz` checks
+configuration and database schema compatibility (`migrate.check`) and returns a
+sanitized `200` or `503` without writing any records; point
+`ops.upload_health_url` at it. Request bodies are
 limited to 16 MiB, must include Content-Length, and are authenticated before
-reading. HTTP responses never return health rows, SQL errors or credentials.
-Do not enable request-body, Authorization-header or SQL parameter logging.
+reading. Authenticated `POST /v1/health/batches` requests that fail schema or
+settings checks record a sanitized failed `sync_run` row so source-sync alerts
+can detect server-side outages promptly. HTTP responses never return health
+rows, SQL errors or credentials. Do not enable request-body,
+Authorization-header or SQL parameter logging.
 
 Free Render instances sleep after inactivity; cold starts can take about a
 minute. Use paid always-on hosting if opportunistic iOS background execution

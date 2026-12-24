@@ -48,6 +48,22 @@ def upload_athlete():
     )
 
 
+def failure_athlete(database, athlete=None):
+    """Who a failed upload is recorded for, even when the settings are what broke.
+
+    The server stores uploads for one athlete, so without usable settings the
+    athlete of the latest accepted upload is the right one.
+    """
+    try:
+        return athlete or upload_athlete()
+    except settings.SettingsError:
+        with database.get_cursor() as cur:
+            cur.execute(
+                "SELECT athlete_id FROM health_upload_receipt ORDER BY completed_at DESC LIMIT 1"
+            )
+            return cur.fetchone()["athlete_id"]
+
+
 class UploadError(Exception):
     def __init__(self, status, code):
         self.status, self.code = status, code
@@ -189,10 +205,20 @@ def create_app(db=None, token_hash=None, athlete=None):
         nonlocal database
         status, payload = 200, {"status": "ok"}
         importing = False
+        sync_error = None
         try:
             path, method = environ.get("PATH_INFO"), environ.get("REQUEST_METHOD")
             if path == "/healthz" and method == "GET":
                 pass
+            elif path == "/readyz" and method == "GET":
+                expected = token_hash or os.environ.get(
+                    "HEALTH_UPLOAD_TOKEN_SHA256", ""
+                )
+                if len(expected) != 64:
+                    raise UploadError(503, "service_unavailable")
+                _ = athlete or upload_athlete()
+                database = database or Database(os.environ["DATABASE_URL"])
+                migrate.check(database)
             elif (path, method) not in {
                 ("/v1/health/batches", "POST"),
                 ("/v1/training/running-workouts", "GET"),
@@ -236,9 +262,9 @@ def create_app(db=None, token_hash=None, athlete=None):
                     body = environ["wsgi.input"].read(length)
                     if len(body) != length:
                         raise UploadError(400, "incomplete_body")
+                    importing = True
                     database = database or Database(os.environ["DATABASE_URL"])
                     migrate.check(database)
-                    importing = True
                     payload = import_batch(
                         database,
                         athlete or upload_athlete(),
@@ -252,22 +278,25 @@ def create_app(db=None, token_hash=None, athlete=None):
             status, payload = 503, {"status": "failed", "error": "service_unavailable"}
         except migrate.SchemaError as exc:
             logging.getLogger(__name__).error("database: %s", exc)
+            sync_error = "schema_mismatch"
             status, payload = 503, {"status": "failed", "error": "service_unavailable"}
         except Exception:  # noqa: BLE001 - any import error returns a sanitized 503
             # Never echo SQL, credentials, or health records to clients/logs.
             status, payload = 503, {"status": "failed", "error": "service_unavailable"}
-        if importing and status >= 422:
-            # The failed import rolled back, including its temporary sync row.
-            # Record a separate sanitized failure for database-side diagnostics.
+        if importing and database is not None and status >= 422:
+            # The failed import rolled back (or failed pre-import checks like
+            # schema validation). Record a sanitized failure for diagnostics.
             try:
                 repository = SyncRunRepository(database)
                 run_id = repository.start_sync_run(
-                    athlete or upload_athlete(),
+                    failure_athlete(database, athlete),
                     "apple_health",
                     trigger_type="direct_upload",
                 )
                 repository.finish_sync_run(
-                    run_id, status="failed", error_message=payload["error"]
+                    run_id,
+                    status="failed",
+                    error_message=sync_error or payload["error"],
                 )
             except Exception:  # noqa: BLE001 - best-effort failure record; the response still goes out
                 pass

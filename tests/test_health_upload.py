@@ -11,6 +11,7 @@ from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 from trainer.migrate import SchemaError
+from trainer.settings import SettingsError
 from trainer.server import (
     MAX_BODY,
     UploadError,
@@ -95,12 +96,75 @@ class UploadBoundaryTests(unittest.TestCase):
         with (
             patch("trainer.migrate.check", side_effect=problem),
             patch("trainer.server.import_batch") as importer,
+            patch("trainer.server.SyncRunRepository") as repo_cls,
             self.assertLogs("trainer.server", "ERROR") as logs,
         ):
+            repo_cls.return_value.start_sync_run.return_value = 42
             status, payload, _ = request(self.app, batch())
         self.assertEqual((status, payload["error"]), (503, "service_unavailable"))
         self.assertIn("010_x.sql", logs.output[0])
         importer.assert_not_called()
+        repo_cls.return_value.start_sync_run.assert_called_once_with(
+            "upload-test", "apple_health", trigger_type="direct_upload"
+        )
+        repo_cls.return_value.finish_sync_run.assert_called_once_with(
+            42, status="failed", error_message="schema_mismatch"
+        )
+
+    def test_a_settings_failure_is_recorded_for_the_last_uploading_athlete(self):
+        cursor = self.db.get_cursor.return_value.__enter__.return_value
+        cursor.fetchone.return_value = {"athlete_id": "upload-test"}
+        with (
+            patch("trainer.migrate.check"),
+            patch(
+                "trainer.server.upload_athlete", side_effect=SettingsError("missing")
+            ),
+            patch("trainer.server.SyncRunRepository") as repo_cls,
+        ):
+            repo_cls.return_value.start_sync_run.return_value = 42
+            status, _, _ = request(create_app(self.db, token_hash=TOKEN_HASH), batch())
+        self.assertEqual(status, 503)
+        repo_cls.return_value.start_sync_run.assert_called_once_with(
+            "upload-test", "apple_health", trigger_type="direct_upload"
+        )
+        repo_cls.return_value.finish_sync_run.assert_called_once_with(
+            42, status="failed", error_message="service_unavailable"
+        )
+
+    def test_readyz_checks_config_and_schema_without_leaking_errors(self):
+        logging.disable(logging.NOTSET)
+        with patch("trainer.migrate.check") as check:
+            status, payload, _ = request(
+                self.app, b"", PATH_INFO="/readyz", REQUEST_METHOD="GET"
+            )
+        self.assertEqual((status, payload), (200, {"status": "ok"}))
+        check.assert_called_once_with(self.db)
+
+        with (
+            patch(
+                "trainer.migrate.check",
+                side_effect=SchemaError("missing 001_initial_schema.sql"),
+            ),
+            patch("trainer.server.SyncRunRepository") as repo_cls,
+            self.assertLogs("trainer.server", "ERROR") as logs,
+        ):
+            status, payload, headers = request(
+                self.app, b"", PATH_INFO="/readyz", REQUEST_METHOD="GET"
+            )
+        self.assertEqual((status, payload["error"]), (503, "service_unavailable"))
+        self.assertEqual(headers["Retry-After"], "15")
+        self.assertNotIn("001_initial_schema.sql", json.dumps(payload))
+        self.assertIn("001_initial_schema.sql", logs.output[0])
+        repo_cls.assert_not_called()
+
+        with patch.dict(os.environ, {"HEALTH_UPLOAD_TOKEN_SHA256": ""}):
+            status, payload, _ = request(
+                create_app(self.db, athlete="upload-test"),
+                b"",
+                PATH_INFO="/readyz",
+                REQUEST_METHOD="GET",
+            )
+        self.assertEqual((status, payload["error"]), (503, "service_unavailable"))
 
     @patch("trainer.migrate.check")
     def test_success_and_private_error_redaction(self, check):
