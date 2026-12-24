@@ -12,10 +12,17 @@ Alerts cannot report a total worker/database outage while that worker cannot run
 - HealthKit: use generated_at from the latest successfully imported direct-upload
   receipt. An old export re-upload does not renew freshness. 48 hours without a
   fresh export starts a silent suspicion, not an immediate notification.
+  Repeated server-side upload failures (`import_failed`, `service_unavailable`,
+  or `schema_mismatch`) start a suspicion immediately instead of waiting 48 hours.
+  That takes at least two failures since the last successful import, spread over at
+  least 5 minutes so one upload's quick retries don't count as an outage. A schema
+  mismatch can't clear by itself, so it skips the 5 minutes.
 - Hevy: last completed sync must be at least 24 hours old, with at least two failed
   attempts after that success. Zero-workout/zero-new-row successful syncs count.
   Missing attempts alone are unknown, not proof that the Hevy source failed.
-- Confirm the suspicion on another worker observation at least six hours later.
+- Confirm the suspicion on another worker observation at least six hours later
+  (the next 15-minute check, at least 10 minutes later, for repeated HealthKit
+  server-side upload failures).
   Healthy data cancels an unsent suspicion. Unknown evidence breaks confirmation.
   No sleep/nap, ring completion or expected-workout inference participates.
 - Use existing review quiet hours (default 22:00–08:00), in the published travel

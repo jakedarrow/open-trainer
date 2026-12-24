@@ -53,4 +53,4 @@ run_intensity_heads_up = false
 # Optional operational status targets for `trainer query ... --include-ops`.
 # Overridden by TRAINER_OPS_GITHUB_REPO and TRAINER_OPS_UPLOAD_HEALTH_URL.
 github_repo = "owner/your-setup-repo"
-upload_health_url = "https://your-upload-server.example.com/healthz"
+upload_health_url = "https://your-upload-server.example.com/readyz"
