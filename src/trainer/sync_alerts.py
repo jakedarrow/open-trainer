@@ -20,8 +20,39 @@ HEALTHKIT_SERVER_FAILURE_MIN = 2
 HEALTHKIT_SERVER_FAILURE_MINUTES = 5
 # Shorter than the worker's 15-minute interval, so the next check confirms even
 # when it starts a few seconds early.
-HEALTHKIT_SERVER_CONFIRM = timedelta(minutes=10)
-DEFAULT_CONFIRM = timedelta(hours=6)
+HEALTHKIT_CONFIRM = timedelta(minutes=10)
+DEFAULT_HEALTHKIT_WAKING_HOURS = 8
+HEVY_CONFIRM = timedelta(hours=6)
+QUIET_START, QUIET_END = 22, 8
+
+
+def healthkit_waking_hours():
+    """Waking hours without a fresh export before HealthKit counts as stale."""
+    try:
+        configured = settings.get("health", "stale_waking_hours")
+    except settings.SettingsError:
+        return DEFAULT_HEALTHKIT_WAKING_HOURS
+    if isinstance(configured, int) and configured >= 1:
+        return configured
+    return DEFAULT_HEALTHKIT_WAKING_HOURS
+
+
+def waking_hours(start, end, zone, quiet_start=QUIET_START, quiet_end=QUIET_END):
+    """Hours between two instants that fall outside quiet hours in zone.
+
+    A locked phone rarely uploads overnight, so counting only waking hours allows
+    a short limit that a normal night never reaches.
+    """
+    tz = ZoneInfo(zone)
+    day = start.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+    total = timedelta()
+    while day <= end:
+        # Wall-clock arithmetic in tz, compared in UTC so DST days stay correct.
+        opens = max((day + timedelta(hours=quiet_end)).astimezone(UTC), start)
+        closes = min((day + timedelta(hours=quiet_start)).astimezone(UTC), end)
+        total += max(closes - opens, timedelta())
+        day += timedelta(days=1)
+    return total.total_seconds() / 3600
 
 
 def new_state(now, channel, user):
@@ -53,6 +84,19 @@ def set_offline(state, until, now):
     return state
 
 
+def newly_silent(incident, observation):
+    """True when the phone uploaded after the last ping and went silent again.
+
+    That is a new outage and gets its own ping. A server fault that comes and
+    goes still only edits the existing message.
+    """
+    stamp = observation.get("last_success")
+    if incident["delivery"] != "sent" or not observation.get("silent") or not stamp:
+        return False
+    pinged = incident.get("pinged_success") or incident.get("last_success")
+    return not pinged or instant(stamp) > instant(pinged)
+
+
 def server_is_failing(row):
     """Repeated server-side failures that outlast one upload's quick retries.
 
@@ -64,7 +108,28 @@ def server_is_failing(row):
     )
 
 
-def observe(rows, state, now):
+def still_missing(incident, stamp):
+    """True when an alert went out and no newer export has arrived since.
+
+    Only a newer export resolves a sent alert: a snooze, a time-zone change or new
+    quiet hours can lower the waking-hours count without any data arriving.
+    """
+    if not incident or incident["delivery"] == "pending":
+        return False
+    alerted = incident.get("last_success")
+    return not stamp or bool(alerted and instant(stamp) <= instant(alerted))
+
+
+def observe(
+    rows,
+    state,
+    now,
+    *,
+    zone="America/Los_Angeles",
+    quiet_start=QUIET_START,
+    quiet_end=QUIET_END,
+    healthkit_limit=DEFAULT_HEALTHKIT_WAKING_HOURS,
+):
     """No workout/metric values participate; zero-new-row imports are successes."""
     result = {}
     for source in SOURCES:
@@ -79,24 +144,32 @@ def observe(rows, state, now):
         age = (now - last).total_seconds() / 3600
         if source == "healthkit":
             server_failing = server_is_failing(row)
-            stale = age >= 48 or server_failing
+            # Planned offline time never counts toward the limit.
+            offline = state.get("offline_until")
+            since = max(last, instant(offline)) if offline else last
+            awake = waking_hours(since, now, zone, quiet_start, quiet_end)
+            silent = awake >= healthkit_limit
+            stale = (
+                silent
+                or server_failing
+                or still_missing(state["incidents"].get(source), stamp)
+            )
             cause = (
                 "import_failure"
                 if server_failing
                 else (row.get("failure_kind") or "upload_missing")
             )
-            fast_confirm = server_failing
         else:
+            silent = False
             stale = age >= 24 and row.get("failures", 0) >= 2
             cause = "server_sync"
-            fast_confirm = False
         # Absent Hevy attempts are not proof of a source failure or a missed workout.
         unknown = source == "hevy" and age >= 24 and row.get("failures", 0) < 2
         result[source] = dict(
             health="unknown" if unknown else "stale" if stale else "healthy",
             cause=cause,
             last_success=stamp,
-            fast_confirm=fast_confirm,
+            silent=silent,
         )
     return result
 
@@ -148,6 +221,9 @@ def evaluate(state, observations, now):
                 state["history"].append(incident)
                 del state["incidents"][source]
             continue
+        if incident and newly_silent(incident, o):
+            state["history"].append(incident)
+            incident = None
         if incident is None:
             state["sequence"] += 1
             key = source + ":" + str(state["sequence"]) + ":" + now.isoformat()
@@ -175,9 +251,7 @@ def evaluate(state, observations, now):
             incident["delivery"] == "sent"
             and incident.get("message_state") == "recovered"
         )
-        confirm_window = (
-            HEALTHKIT_SERVER_CONFIRM if o.get("fast_confirm") else DEFAULT_CONFIRM
-        )
+        confirm_window = HEALTHKIT_CONFIRM if source == "healthkit" else HEVY_CONFIRM
         if now - instant(incident["first_seen"]) >= confirm_window:
             incident["confirmed"] = True
     state["last_checked_at"] = now.isoformat()
@@ -284,7 +358,7 @@ class AlertAPI:
         )
 
 
-def deliver(state, api, save, now, zone, quiet_start=22, quiet_end=8):
+def deliver(state, api, save, now, zone, quiet_start=QUIET_START, quiet_end=QUIET_END):
     hour = now.astimezone(ZoneInfo(zone)).hour
     quiet = hour >= quiet_start or hour < quiet_end
     offline = state.get("offline_until") and now < instant(state["offline_until"])
@@ -332,6 +406,7 @@ def deliver(state, api, save, now, zone, quiet_start=22, quiet_end=8):
         i.update(
             delivery="attempted",
             history_after=api.cursor(),
+            pinged_success=i.get("last_success"),
             attempted_at=now.isoformat(),
         )
         i["content"] = alert_text(i, zone)
@@ -424,9 +499,20 @@ def tick(store, api, now=None, dry_run=False):
         return dict(status="disabled")
     if state["channel_id"] != api.channel or state["user_id"] != api.user:
         raise ValueError("discord_scope_mismatch")
-    observations = observe(store.evidence(), state, now)
-    next_state = evaluate(state, observations, now)
     zone = zone_at(approved(root), now)
+    prefs = root.get("post_workout_review_v1", {})
+    quiet_start = prefs.get("quiet_start", QUIET_START)
+    quiet_end = prefs.get("quiet_end", QUIET_END)
+    observations = observe(
+        store.evidence(),
+        state,
+        now,
+        zone=zone,
+        quiet_start=quiet_start,
+        quiet_end=quiet_end,
+        healthkit_limit=healthkit_waking_hours(),
+    )
+    next_state = evaluate(state, observations, now)
     if dry_run:
         return dict(
             status="dry_run", observations=observations, state=next_state, zone=zone
@@ -436,15 +522,14 @@ def tick(store, api, now=None, dry_run=False):
         return dict(status="completed", sent=0, recovery_edits=0, uncertain=0)
     client = AlertAPI(api)
     client.check()
-    prefs = root.get("post_workout_review_v1", {})
     result = deliver(
         next_state,
         client,
         store.save,
         now,
         zone,
-        prefs.get("quiet_start", 22),
-        prefs.get("quiet_end", 8),
+        quiet_start,
+        quiet_end,
     )
     return dict(
         status="attention_required" if result["uncertain"] else "completed", **result

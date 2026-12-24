@@ -23,8 +23,8 @@ is required. Existing HealthKit upload and Watch scheduling are unchanged.
   asks effort for the newest workout without Apple's effort score only (see
   below), asks once about each tracked joint and which
   workout bothered it, how they feel today, and whether anything else happened.
-  If the oldest workout ended inside a HealthKit upload gap that a sync alert
-  was sent for (between the last upload and `healthy_since`), it opens with
+  If the oldest workout ended inside a HealthKit upload gap of at least two days
+  that a sync alert was sent for (between the last upload and `healthy_since`), it opens with
   "Your phone hadn't synced for a few days". A post past its 48h window is
   expired, not folded in. A run-intensity heads-up for a covered run is
   carried into the catch-up. The

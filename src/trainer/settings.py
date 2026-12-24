@@ -51,6 +51,7 @@ KEYS = {
     "health": {
         "transport": (str, "APPLE_HEALTH_TRANSPORT", False),
         "upload_athlete": (str, "HEALTH_UPLOAD_ATHLETE", False),
+        "stale_waking_hours": (int, "HEALTHKIT_STALE_WAKING_HOURS", False),
     },
     "bodyweight": {
         "prompt": (bool, "BODYWEIGHT_PROMPT_ENABLED", False),

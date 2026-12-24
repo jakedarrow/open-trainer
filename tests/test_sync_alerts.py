@@ -3,8 +3,9 @@ import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 from trainer.sync_alerts import (
     KEY,
     AlertAPI,
@@ -16,6 +17,8 @@ from trainer.sync_alerts import (
     deliver,
     tick,
     set_offline,
+    healthkit_waking_hours,
+    waking_hours,
 )
 
 URL = os.environ.get("STATE_STORE_TEST_DATABASE_URL")
@@ -101,24 +104,146 @@ def send(state, api, now=NOW, zone="America/Los_Angeles"):
 class AlertTests(unittest.TestCase):
     def test_normal_delays_and_zero_workouts_do_not_alert(self):
         s = initial()
-        for rows in (data(47, 23), data(0, 0, failures=8), data(0, 100, failures=0)):
+        for rows in (data(17, 23), data(0, 0, failures=8), data(0, 100, failures=0)):
             updated = step(s, rows=rows)
             self.assertEqual(updated["incidents"], {})
         self.assertEqual(observe(data(0, 100, 0), s, NOW)["hevy"]["health"], "unknown")
 
-    def test_suspect_then_confirm_six_hours_later_not_repeated_immediate_checks(self):
-        s = step(initial())
+    def test_suspect_then_confirm_fifteen_minutes_later_and_send_once(self):
+        # Last export 16:00 Monday: 6 waking hours that day, 2 by 10:00 Tuesday.
+        rows = data(apple_age=18)
+        s = step(initial(), rows=rows)
         api = API()
         self.assertFalse(s["incidents"]["healthkit"]["confirmed"])
         self.assertEqual(send(s, api)["sent"], 0)
-        s = step(s)
-        self.assertEqual(send(s, api)["sent"], 0)
-        s = step(s, NOW + timedelta(hours=6))
-        self.assertEqual(send(s, api, NOW + timedelta(hours=6))["sent"], 1)
-        for h in (7, 24, 48, 100):
-            s = step(s, NOW + timedelta(hours=h))
+        s = step(s, NOW + timedelta(minutes=5), rows)
+        self.assertEqual(send(s, api, NOW + timedelta(minutes=5))["sent"], 0)
+        s = step(s, NOW + timedelta(minutes=15), rows)
+        self.assertEqual(send(s, api, NOW + timedelta(minutes=15))["sent"], 1)
+        for h in (1, 7, 24, 48):
+            s = step(s, NOW + timedelta(hours=h), rows)
             send(s, api, NOW + timedelta(hours=h))
         self.assertEqual(len(api.sent), 1)
+
+    def test_waking_hours_skip_nights_and_follow_zone_and_dst(self):
+        pacific = "America/Los_Angeles"
+
+        def at(month, day, hour=0):
+            local = datetime(2026, month, day, hour, tzinfo=ZoneInfo(pacific))
+            return local.astimezone(timezone.utc)
+
+        for start, end, expected in (
+            (at(11, 3, 10), at(11, 3, 18), 8),
+            (at(11, 3, 21), at(11, 4, 15), 8),
+            (at(11, 3, 22), at(11, 4, 8), 0),
+            (at(11, 3, 1), at(11, 3, 7), 0),
+            (at(11, 3), at(11, 6), 42),
+            # The clocks change overnight on Nov 1 and Mar 8; waking hours don't.
+            (at(10, 31), at(11, 2), 28),
+            (at(3, 7), at(3, 9), 28),
+        ):
+            with self.subTest(start=start, end=end):
+                self.assertEqual(waking_hours(start, end, pacific), expected)
+        # 10:00-18:00 Pacific is 07:00-15:00 the next morning in Auckland.
+        self.assertEqual(
+            waking_hours(at(11, 3, 10), at(11, 3, 18), "Pacific/Auckland"), 7
+        )
+        self.assertEqual(waking_hours(at(11, 3), at(11, 4), pacific, 20, 9), 11)
+
+    def test_normal_overnight_gap_is_healthy_where_a_daytime_gap_is_not(self):
+        s = initial()
+        morning = NOW - timedelta(hours=2)  # 08:00
+        overnight = dict(
+            data(), healthkit=dict(last_success=data(14)["healthkit"]["last_success"])
+        )
+        self.assertEqual(
+            observe(overnight, s, morning)["healthkit"]["health"], "healthy"
+        )
+        evening = NOW + timedelta(hours=8)  # 18:00, export from 10:00
+        self.assertEqual(observe(data(), s, evening)["healthkit"]["health"], "stale")
+
+    def test_healthkit_limit_can_be_configured(self):
+        for value, expected in (("12", 12), ("0", 8), (None, 8)):
+            env = {"TRAINER_ATHLETE_ID": "alex"}
+            if value:
+                env["HEALTHKIT_STALE_WAKING_HOURS"] = value
+            with patch.dict("os.environ", env, clear=True):
+                self.assertEqual(healthkit_waking_hours(), expected)
+        rows = data(apple_age=18)
+        found = observe(rows, initial(), NOW, healthkit_limit=9)
+        self.assertEqual(found["healthkit"]["health"], "healthy")
+
+    def test_tick_uses_saved_quiet_hours_and_zone(self):
+        root = {
+            KEY: initial(),
+            "post_workout_review_v1": {"quiet_start": 20, "quiet_end": 9},
+        }
+        store = Mock(root=lambda: root, evidence=lambda: data(apple_age=18))
+        api = Mock(channel="channel", user="user")
+        # 16:00-20:00 and 09:00-10:00 is 5 waking hours, not the default 8.
+        result = tick(store, api, NOW, dry_run=True)
+        self.assertEqual(result["observations"]["healthkit"]["health"], "healthy")
+        root["post_workout_review_v1"] = {}
+        result = tick(store, api, NOW, dry_run=True)
+        self.assertEqual(result["observations"]["healthkit"]["health"], "stale")
+
+    def test_phone_that_uploads_once_and_goes_silent_again_pings_again(self):
+        api = API()
+        s, last = initial(), NOW - timedelta(hours=18)
+        single = NOW + timedelta(hours=9)  # one manual upload at 19:00, then nothing
+        sent_at = []
+        t = NOW
+        while t < NOW + timedelta(days=9):
+            if t >= single:
+                last = single
+            rows = dict(
+                healthkit={"last_success": last.isoformat()},
+                hevy={"last_success": t.isoformat(), "failures": 0},
+            )
+            s = step(s, t, rows)
+            if send(s, api, t)["sent"]:
+                sent_at.append(t)
+            t += timedelta(minutes=15)
+        self.assertEqual(
+            sent_at,
+            # 10:15 that day, then 13:15 the next: 3 + 5 waking hours after 19:00.
+            [NOW + timedelta(minutes=15), NOW + timedelta(hours=27, minutes=15)],
+        )
+        self.assertEqual([e[1] for e in api.edits], [True])
+
+    def test_returning_server_fault_edits_the_message_without_a_new_ping(self):
+        failing = dict(server_failures=2, schema_mismatch=True)
+        api, s, t = API(), initial(), NOW
+        for minutes, rows in (
+            (0, data(1, **failing)),
+            (15, data(1, **failing)),
+            (30, data(0)),
+            (60, data(-0.5, **failing)),
+            (75, data(-0.5, **failing)),
+        ):
+            t = NOW + timedelta(minutes=minutes)
+            s = step(s, t, rows)
+            send(s, api, t)
+        self.assertEqual(len(api.sent), 1)
+        self.assertEqual([e[1] for e in api.edits], [True, False])
+
+    def test_snooze_restarts_the_count_but_never_resolves_a_sent_alert(self):
+        rows = data(apple_age=18)
+        until = (NOW + timedelta(hours=1)).isoformat()
+        later = NOW + timedelta(hours=2)
+        # Unsent: the hour since the snooze ended is all that counts.
+        s = step(set_offline(initial(), until, NOW), later, rows)
+        self.assertEqual(s["incidents"], {})
+        s = step(s, NOW + timedelta(hours=9), rows)
+        self.assertIn("healthkit", s["incidents"])
+        # Sent: only a newer export may edit the message to "Resolved".
+        api = API()
+        s = step(step(initial(), rows=rows), NOW + timedelta(minutes=15), rows)
+        self.assertEqual(send(s, api, NOW + timedelta(minutes=15))["sent"], 1)
+        s = step(set_offline(s, until, NOW + timedelta(minutes=20)), later, rows)
+        self.assertEqual(send(s, api, later)["recovery_edits"], 0)
+        s = step(s, later, data())
+        self.assertEqual(send(s, api, later)["recovery_edits"], 1)
 
     def test_recovery_before_confirmation_cancels_suspicion(self):
         s = step(initial())
@@ -133,7 +258,11 @@ class AlertTests(unittest.TestCase):
         api = API()
         self.assertEqual(send(s, api, t)["sent"], 0)
         t += timedelta(hours=10)
-        s = step(s, t, data())
+        fresh = dict(
+            healthkit={"last_success": t.isoformat()},
+            hevy={"last_success": t.isoformat(), "failures": 0},
+        )
+        s = step(s, t, fresh)
         self.assertEqual(send(s, api, t)["sent"], 0)
         self.assertEqual(api.sent, [])
 
@@ -150,7 +279,9 @@ class AlertTests(unittest.TestCase):
         s["offline_until"] = (NOW + timedelta(hours=24)).isoformat()
         s = step(s, NOW + timedelta(hours=12))
         self.assertEqual(s["incidents"], {})
-        t = NOW + timedelta(hours=25)
+        s = step(s, NOW + timedelta(hours=25))
+        self.assertEqual(s["incidents"], {})
+        t = NOW + timedelta(hours=32)  # 8 waking hours after the snooze ended
         s = step(s, t)
         self.assertFalse(s["incidents"]["healthkit"]["confirmed"])
         self.assertEqual(send(s, API(), t)["sent"], 0)
@@ -158,7 +289,7 @@ class AlertTests(unittest.TestCase):
     def test_offline_configuration_clears_suspicion_even_without_a_worker_tick(self):
         s = step(initial())
         s = set_offline(s, NOW + timedelta(hours=24), NOW)
-        t = NOW + timedelta(hours=25)
+        t = NOW + timedelta(hours=32)
         s = step(s, t)
         self.assertFalse(s["incidents"]["healthkit"]["confirmed"])
         s["incidents"]["healthkit"]["delivery"] = "uncertain"
@@ -196,7 +327,7 @@ class AlertTests(unittest.TestCase):
         self.assertEqual(api.edits[-1], (iid, False))
         self.assertEqual(len(api.sent), 1)
         t += timedelta(hours=1)
-        s = step(s, t, data())
+        s = step(s, t, dict(data(), healthkit={"last_success": t.isoformat()}))
         send(s, api, t)
         self.assertEqual(api.edits[-1], (iid, True))
         t += timedelta(hours=24)
@@ -327,8 +458,14 @@ class AlertTests(unittest.TestCase):
     def test_hevy_requires_stale_success_and_multiple_failures(self):
         s = initial()
         self.assertEqual(step(s, rows=data(0, 25, 1))["incidents"], {})
-        self.assertIn("hevy", step(s, rows=data(0, 25, 2))["incidents"])
-        self.assertEqual(step(s, rows=data(0, 23, 2))["incidents"], {})
+        s = step(s, rows=data(0, 25, 2))
+        self.assertIn("hevy", s["incidents"])
+        # Hevy still requires the 6-hour confirmation window.
+        s = step(s, NOW + timedelta(hours=2), rows=data(0, 27, 2))
+        self.assertFalse(s["incidents"]["hevy"]["confirmed"])
+        s = step(s, NOW + timedelta(hours=6), rows=data(0, 31, 2))
+        self.assertTrue(s["incidents"]["hevy"]["confirmed"])
+        self.assertEqual(step(initial(), rows=data(0, 23, 2))["incidents"], {})
 
     def test_unknown_evidence_cannot_confirm_or_deliver_old_suspicion(self):
         s = step(initial(), rows=data(0, 25, 2))
