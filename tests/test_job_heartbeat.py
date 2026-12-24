@@ -339,6 +339,25 @@ class Failover(unittest.TestCase):
         rows[0]["last_run"] = hours(20)
         self.assertEqual(hb.taken_over(rows), ["ingestion"])
 
+    def test_a_shared_failure_never_ends_an_announced_takeover(self):
+        # The Pi keeps failing and GitHub succeeds: a real takeover.
+        rows = [
+            row("ingestion", "pi", hours(48), hours(1), hours(20)),
+            row("ingestion", "github", hours(400), hours(0), hours(0)),
+        ]
+        state = hb.transition(None, rows, NOW)
+        self.assertEqual((state["mode"], state["jobs"]), ("github", ["ingestion"]))
+        state["alert"]["delivery"] = "sent"
+        # Then GitHub fails too. The Pi still hasn't succeeded, so it isn't "back".
+        rows[1]["last_success"] = hours(12)
+        after = hb.transition(state, rows, NOW)
+        self.assertEqual(
+            (after["mode"], after["alert"]["kind"]), ("github", "takeover")
+        )
+        rows[0]["last_run"] = rows[0]["last_success"] = hours(0)
+        after = hb.transition(state, rows, NOW)
+        self.assertEqual((after["mode"], after["alert"]["kind"]), ("pi", "back"))
+
     def test_github_run_while_the_pi_was_on_time_is_not_a_takeover(self):
         checkins = [
             row("checkins", "pi", hours(48), hours(10 / 60), hours(10 / 60)),
