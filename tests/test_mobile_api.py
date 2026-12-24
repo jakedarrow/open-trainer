@@ -1,14 +1,23 @@
 """Tests for companion iOS app endpoints (/v1/status, /v1/training/week, check-ins, bodyweight)."""
 
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+import copy
+from datetime import date, datetime, timedelta, timezone
 import json
+import re
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, Mock, patch
 from uuid import uuid4
 
 from tests.test_health_upload import TOKEN_HASH, request
-from trainer import bodyweight, mobile_api, post_workout_review
+from trainer import (
+    benchmarks,
+    bodyweight,
+    food_log_reminder,
+    mobile_api,
+    nutrition,
+    post_workout_review,
+)
 from trainer.server import create_app
 
 UTC = timezone.utc
@@ -20,6 +29,7 @@ class FakeCursor:
         self.state = state
         self._rows = []
         self._one = None
+        self.rowcount = 0
 
     def __enter__(self):
         return self
@@ -31,23 +41,53 @@ class FakeCursor:
         q = " ".join(sql.split()).lower()
         self._rows = []
         self._one = None
-        if "from athlete where athlete_id" in q:
+        self.rowcount = 0
+        if q.startswith("update athlete set"):
+            row = self.state.get("athlete")
+            if row is not None:
+                columns = re.findall(r"(\w+)=%s", q.split(" where ")[0])
+                row.update(zip(columns, params[:-1], strict=True))
+                self._one = {"dob": row.get("dob"), "sex": row.get("sex")}
+        elif "from athlete where athlete_id" in q:
             self._one = self.state.get("athlete")
         elif "from health_upload_receipt" in q:
             self._one = {"latest_generated_at": self.state.get("latest_upload")}
+        elif q.startswith("select count(*) as n from food_log"):
+            self._one = {
+                "n": sum(
+                    r["discord_message_id"] == params[1]
+                    for r in self.state.get("food_log", [])
+                )
+            }
+        elif q.startswith("insert into food_log"):
+            keys = ("athlete_id", "local_date", "discord_message_id", "item_index")
+            self.state.setdefault("food_log", []).append(
+                dict(zip(keys, params[:4], strict=True))
+            )
         elif "from workout" in q:
             self._rows = list(self.state.get("workouts", []))
         elif "from lift_set" in q:
             self._rows = list(self.state.get("lift_sets", []))
         elif "from daily_metrics" in q:
             self._rows = list(self.state.get("daily_metrics", []))
-        elif "to_regclass" in q:
-            self._one = {"ready": False}
+        elif q.startswith("update bot_state set state=%s::jsonb"):
+            self.state["bot_state"] = json.loads(params[0])
+            self.state["bot_state_writes"] = self.state.get("bot_state_writes", 0) + 1
+            self._one = {"tables_ready": False}
+        elif q.startswith("update bot_state set state=jsonb_set"):
+            key, value, _ = params
+            self.state["bot_state"][key] = json.loads(value)
+            self.rowcount = 1
+        elif "from bot_state" in q and "as value" in q:
+            value = self.state.get("bot_state", {}).get(params[0])
+            self._one = {"value": copy.deepcopy(value), "tables_ready": False}
         elif "from bot_state" in q:
             self._one = {
-                "state": self.state.get("bot_state", {}),
+                "state": json.loads(json.dumps(self.state.get("bot_state", {}))),
                 "tables_ready": False,
             }
+        elif "to_regclass" in q:
+            self._one = {"ready": False}
 
     def fetchone(self):
         return self._one
@@ -65,18 +105,22 @@ class FakeDB:
         yield FakeCursor(self.state)
 
 
+class FakeLocked:
+    def __init__(self, state_dict):
+        self.state_dict = state_dict
+        self.state = json.loads(json.dumps(state_dict["bot_state"]))
+
+    def replace(self, new_root):
+        self.state_dict["bot_state"] = json.loads(json.dumps(new_root))
+
+
 class FakeStateStore:
     def __init__(self, state_dict):
         self.state_dict = state_dict
 
     @contextmanager
     def locked(self):
-        root = json.loads(json.dumps(self.state_dict["bot_state"]))
-
-        def replace(new_root):
-            self.state_dict["bot_state"] = json.loads(json.dumps(new_root))
-
-        yield root, replace
+        yield FakeLocked(self.state_dict)
 
 
 def sample_state():
@@ -415,6 +459,259 @@ class MobileAPITests(unittest.TestCase):
                     app, payload, PATH_INFO="/v1/bodyweight", REQUEST_METHOD="POST"
                 )
                 self.assertEqual(status, 422)
+
+
+RUN_ROW = {
+    "source": "apple_health",
+    "external_id": "run-123",
+    "workout_type": "Running",
+    "start_time": NOW - timedelta(minutes=60),
+    "end_time": NOW - timedelta(minutes=30),
+    "duration_min": 30.0,
+    "avg_heart_rate_bpm": 142.0,
+    "effort_score_estimated": None,
+    "effort_score_user": None,
+    "notes": None,
+}
+NOTE_TEXT = "Chicken bowl and a protein shake"
+
+
+class MemoryKeyStore:
+    """One job's load/save over a shared root, like ReviewStore or BodyweightStore."""
+
+    def __init__(self, root, key):
+        self.root, self.key = root, key
+
+    def load(self):
+        return copy.deepcopy(self.root)
+
+    def save(self, state):
+        self.root[self.key] = copy.deepcopy(state)
+
+
+class RealStateStoreTests(unittest.TestCase):
+    """App writes through the real StateStore, over a fake cursor."""
+
+    def setUp(self):
+        self.state = sample_state()
+        self.state["workouts"] = [dict(RUN_ROW)]
+        self.db = FakeDB(self.state)
+        for p in (
+            patch("trainer.state_store.active_concerns", return_value=[]),
+            patch("trainer.settings.get", return_value=None),
+        ):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def record_everything(self):
+        item = mobile_api.read_pending_checkins(self.db, "alex", now=NOW)["items"][0]
+        reply = json.dumps(
+            {
+                "client_id": "ios-reply-uuid-1234",
+                "session_id": item["id"],
+                "phase": "post",
+                "effort_0_10": 5,
+            }
+        ).encode()
+        first = mobile_api.record_checkin_reply(self.db, "alex", reply, now=NOW)
+        again = mobile_api.record_checkin_reply(self.db, "alex", reply, now=NOW)
+        weight = json.dumps(
+            {"client_id": "ios-weight-uuid-5678", "weight": 182.4, "unit": "lb"}
+        ).encode()
+        mobile_api.record_bodyweight(self.db, "alex", weight, now=NOW)
+        note = json.dumps({"client_id": "ios-food-note-0001", "text": NOTE_TEXT})
+        mobile_api.record_food_log(self.db, "alex", note.encode(), now=NOW)
+        return item, first, again
+
+    def test_checkin_weigh_in_and_food_note_are_saved(self):
+        item, first, again = self.record_everything()
+        self.assertFalse(first["duplicate"])
+        self.assertTrue(again["duplicate"])
+        root = self.state["bot_state"]
+        self.assertIn("approved_coaching_weeks", root)
+        session = root[post_workout_review.STATE_KEY]["sessions"][item["id"]]
+        self.assertEqual([f["effort_0_10"] for f in session["feedback"]], [5])
+        entry = root[bodyweight.KEY]["entries"]["2026-12-20"]
+        self.assertEqual(entry["source"], "ios_app")
+        notes = root[food_log_reminder.KEY]["app_entries"]["2026-12-20"]
+        self.assertEqual([n["status"] for n in notes], ["pending_parse"])
+
+    def test_app_food_note_reaches_the_coach_and_is_logged_once(self):
+        self.record_everything()
+        week = (date(2026, 12, 14), date(2026, 12, 20))
+        reminder = self.state["bot_state"][food_log_reminder.KEY]
+        self.assertEqual(
+            nutrition.unlogged_app_notes(reminder, *week),
+            [
+                {
+                    "message_id": "app:ios-food-note-0001",
+                    "local_date": "2026-12-20",
+                    "text": NOTE_TEXT,
+                    "received_at": NOW.isoformat(),
+                }
+            ],
+        )
+        spec = {
+            "local_date": "2026-12-20",
+            "discord_message_id": "app:ios-food-note-0001",
+            "words": NOTE_TEXT,
+            "items": [{"item": "chicken bowl", "nutrients": {"protein_g": 45}}],
+        }
+        with self.db.get_cursor() as c:
+            self.assertEqual(nutrition.log_items(c, "alex", spec)["status"], "logged")
+        with self.db.get_cursor() as c:
+            again = nutrition.log_items(c, "alex", spec)
+        self.assertEqual(again["status"], "already_logged")
+        self.assertEqual(len(self.state["food_log"]), 1)
+        reminder = self.state["bot_state"][food_log_reminder.KEY]
+        self.assertEqual(reminder["app_entries"]["2026-12-20"][0]["status"], "parsed")
+        self.assertEqual(nutrition.unlogged_app_notes(reminder, *week), [])
+
+        unknown = dict(spec, discord_message_id="app:not-a-real-note")
+        with self.db.get_cursor() as c, self.assertRaises(nutrition.NutritionError):
+            nutrition.log_items(c, "alex", unknown)
+        self.assertEqual(len(self.state["food_log"]), 1)
+
+    def test_discord_setup_adopts_state_the_app_created(self):
+        item, _, _ = self.record_everything()
+        root = copy.deepcopy(self.state["bot_state"])
+        api = Mock(channel="coach", user="athlete-1", bot_id="bot")
+        api.messages.return_value = []
+        api.request.return_value = [{"id": "900"}]
+        review_store = MemoryKeyStore(root, post_workout_review.STATE_KEY)
+        self.assertEqual(
+            post_workout_review.tick(review_store, api, now=NOW),
+            {"status": "not_initialized"},
+        )
+
+        from trainer.commands import run_workout_reviews as worker
+
+        lock_db = Mock()
+        lock_db.get_cursor.return_value = MagicMock()
+        cursor = lock_db.get_cursor.return_value.__enter__.return_value
+        cursor.fetchone.return_value = {"acquired": True}
+        lock_db.get_cursor.return_value.__exit__.return_value = False
+        env = dict(
+            DATABASE_URL="postgresql://example.invalid/test",
+            DISCORD_BOT_TOKEN="test",
+            DISCORD_CHANNEL_ID="coach",
+            DISCORD_ATHLETE_USER_ID="athlete-1",
+            TRAINER_ATHLETE_ID="alex",
+        )
+        with (
+            patch.dict("os.environ", env, clear=True),
+            patch("sys.argv", ["worker", "--initialize"]),
+            patch.object(worker, "Database", return_value=lock_db),
+            patch("trainer.migrate.check"),
+            patch.object(worker, "DiscordAPI", return_value=api),
+            patch.object(worker, "ReviewStore", return_value=review_store),
+            patch("builtins.print"),
+        ):
+            self.assertEqual(worker.main(), 0)
+        review = root[post_workout_review.STATE_KEY]
+        self.assertEqual(
+            (review["channel_id"], review["user_id"], review["cursor"]),
+            ("coach", "athlete-1", "900"),
+        )
+        self.assertEqual(len(review["sessions"][item["id"]]["feedback"]), 1)
+
+        bw_store = MemoryKeyStore(root, bodyweight.KEY)
+        bw_cfg = bodyweight.config({"BODYWEIGHT_PROMPT_ENABLED": "true"})
+        result = bodyweight.tick(bw_store, api, bw_cfg, now=NOW, dry_run=True)
+        self.assertEqual(result["status"], "dry_run")
+
+        food_api = Mock(channel="nutrition", user="athlete-1", bot_id="bot")
+        food_cfg = food_log_reminder.config(
+            {
+                "FOOD_LOG_REMINDER_ENABLED": "true",
+                "NUTRITION_CHANNEL_ID": "nutrition",
+                "DISCORD_CHANNEL_ID": "coach",
+            }
+        )
+        evening = datetime(2026, 12, 21, 4, 50, tzinfo=UTC)  # 20:50 Pacific, Dec 20
+        food_store = MemoryKeyStore(root, food_log_reminder.KEY)
+        result = food_log_reminder.tick(food_store, food_api, food_cfg, now=evening)
+        self.assertEqual(result["sent"], 0)
+        food_api.send.assert_not_called()
+
+
+class ProfileTests(unittest.TestCase):
+    def setUp(self):
+        self.state = sample_state()
+        self.app = create_app(FakeDB(self.state), TOKEN_HASH, "alex")
+        p = patch("trainer.migrate.check")
+        p.start()
+        self.addCleanup(p.stop)
+
+    def post(self, payload):
+        return request(
+            self.app, payload, PATH_INFO="/v1/profile", REQUEST_METHOD="POST"
+        )[:2]
+
+    def test_each_birthday_precision_is_saved_without_echoing_the_day(self):
+        for payload, stored in (
+            ({"birth_year": 1999}, date(1999, 7, 1)),
+            ({"birth_year": 1999, "birth_month": 6}, date(1999, 6, 15)),
+            (
+                {"birth_year": 1999, "birth_month": 6, "birth_day": 15},
+                date(1999, 6, 15),
+            ),
+        ):
+            status, body = self.post(payload)
+            self.assertEqual(status, 200, payload)
+            self.assertEqual(self.state["athlete"]["dob"], stored)
+            age = benchmarks.age_from_dob(stored)
+            self.assertIsNotNone(age)
+            self.assertEqual(
+                body, {"version": 1, "status": "saved", "age": age, "sex": None}
+            )
+
+    def test_omitted_fields_are_kept_and_null_clears(self):
+        self.post({"birth_year": 1999, "sex": "male"})
+        age = benchmarks.age_from_dob(date(1999, 7, 1))
+        status, body = self.post({"sex": "female"})
+        self.assertEqual((status, body["age"], body["sex"]), (200, age, "female"))
+        self.assertEqual(self.state["athlete"]["dob"], date(1999, 7, 1))
+        status, body = self.post({})
+        self.assertEqual((status, body["age"], body["sex"]), (200, age, "female"))
+        status, body = self.post({"birth_year": None})
+        self.assertEqual((status, body["age"], body["sex"]), (200, None, "female"))
+        status, body = self.post({"sex": None})
+        self.assertEqual((status, body["sex"]), (200, None))
+        self.assertIsNone(self.state["athlete"]["dob"])
+
+    def test_invalid_values_are_refused_and_nothing_changes(self):
+        for payload, error in (
+            ({"birth_month": 6}, "invalid_birthday"),
+            ({"birth_year": 1999, "birth_day": 3}, "invalid_birthday"),
+            ({"birth_year": None, "birth_month": 6}, "invalid_birthday"),
+            (
+                {"birth_year": 1999, "birth_month": 2, "birth_day": 30},
+                "invalid_birthday",
+            ),
+            ({"birth_year": 1999, "birth_month": 13}, "invalid_birthday"),
+            ({"birth_year": datetime.now(UTC).year - 5}, "invalid_birthday"),
+            ({"birth_year": 1900}, "invalid_birthday"),
+            ({"birth_year": "1999"}, "invalid_birthday"),
+            ({"birth_year": True}, "invalid_birthday"),
+            ({"sex": "other"}, "invalid_sex"),
+        ):
+            status, body = self.post(payload)
+            self.assertEqual((status, body["error"]), (422, error), payload)
+        self.assertNotIn("dob", self.state["athlete"])
+        self.assertNotIn("sex", self.state["athlete"])
+
+    def test_missing_athlete_row_is_unavailable(self):
+        self.state["athlete"] = None
+        status, body = self.post({"sex": "male"})
+        self.assertEqual((status, body["error"]), (503, "athlete_unavailable"))
+
+    def test_status_advertises_profile(self):
+        with patch("trainer.settings.get", return_value=None):
+            _, payload, _ = request(
+                self.app, b"", PATH_INFO="/v1/status", REQUEST_METHOD="GET"
+            )
+        self.assertTrue(payload["capabilities"]["profile"])
 
 
 if __name__ == "__main__":

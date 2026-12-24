@@ -3,11 +3,12 @@
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 import json
+import re
 import unittest
 from unittest.mock import patch
 
 from tests.test_health_upload import TOKEN_HASH, request
-from trainer import metrics_overview, mobile_api, trainer_queries
+from trainer import metrics_overview, mobile_api, post_workout_review, trainer_queries
 from trainer.server import create_app
 
 UTC = timezone.utc
@@ -59,8 +60,12 @@ class MetricsFakeCursor:
             self._rows = [
                 f for f in self.state.get("food_logs", []) if f["local_date"] >= since
             ]
+        elif q.startswith("update athlete set"):
+            columns = re.findall(r"(\w+)=%s", q.split(" where ")[0])
+            self.state["athlete"].update(zip(columns, params[:-1], strict=True))
+            self._one = {k: self.state["athlete"].get(k) for k in ("dob", "sex")}
         elif "from bot_state" in q:
-            key = params[1]
+            key = params[0]
             val = self.state.get("bot_state", {}).get(key)
             self._one = {"value": val} if val is not None else None
 
@@ -418,6 +423,65 @@ class MetricsAPITests(unittest.TestCase):
         self.assertEqual(out["benchmarks"]["profile"]["age_bracket"], "24-39")
         self.assertEqual(out["benchmarks"]["vo2_max"]["age_bracket"], "20-29")
         self.assertEqual(out["benchmarks"]["vo2_max"]["status"], "ok")
+
+    def test_missing_birthday_hides_percentiles_until_a_birth_year_is_saved(self):
+        state = make_populated_state(90)
+        state["athlete"]["dob"] = None
+        db = MetricsFakeDB(state)
+        out = mobile_api.read_metrics_overview(db, "demo", window="90d", now=NOW)
+        bench = out["benchmarks"]
+        self.assertEqual(bench["status"], "missing_profile")
+        self.assertEqual(bench["missing_fields"], ["age"])
+        self.assertEqual(
+            out["summary"]["data_coverage"]["profile_missing_fields"], ["age"]
+        )
+        self.assertIsNone(out["summary"]["composite_strength_percentile"])
+        self.assertIsNone(out["summary"]["dots_openpl_percentile"])
+        self.assertIsNotNone(out["summary"]["dots"])
+        self.assertTrue(all(r["percentile"] is None for r in bench["lifts"]))
+        self.assertTrue(all(r["selected_e1rm_kg"] for r in bench["lifts"]))
+        self.assertTrue(
+            all(a["current_strength_score"] is None for a in out["spider"]["axes"])
+        )
+        self.assertIsNotNone(out["load_series"]["current"]["weekly_total_au"])
+
+        app = self._app(state)
+        with patch("trainer.server.migrate.check"):
+            status, _, _ = request(
+                app,
+                {"birth_year": 1999},
+                PATH_INFO="/v1/profile",
+                REQUEST_METHOD="POST",
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(state["athlete"]["dob"], date(1999, 7, 1))
+        out = mobile_api.read_metrics_overview(db, "demo", window="90d", now=NOW)
+        self.assertEqual(out["benchmarks"]["status"], "ok")
+        self.assertIsNotNone(out["summary"]["composite_strength_percentile"])
+        self.assertIsNotNone(out["summary"]["dots_openpl_percentile"])
+        self.assertTrue(
+            any(a["current_strength_score"] is not None for a in out["spider"]["axes"])
+        )
+
+    def test_checkin_effort_reply_on_a_session_is_used_for_load(self):
+        state = make_populated_state(30)
+        run = next(w for w in state["workouts"] if w["source"] == "apple_health")
+        run.update(effort_score_user=None, effort_score_estimated=None)
+        db = MetricsFakeDB(state)
+        before = mobile_api.read_metrics_overview(db, "demo", window="30d", now=NOW)
+        state["bot_state"][post_workout_review.STATE_KEY] = {
+            "sessions": {
+                "s1": {
+                    "aliases": [f"apple_health:{run['external_id']}"],
+                    "feedback": [{"effort_0_10": 7}],
+                }
+            }
+        }
+        after = mobile_api.read_metrics_overview(db, "demo", window="30d", now=NOW)
+        self.assertLess(
+            after["load_series"]["effort_coverage"]["imputed_pct"],
+            before["load_series"]["effort_coverage"]["imputed_pct"],
+        )
 
 
 if __name__ == "__main__":

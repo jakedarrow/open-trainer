@@ -91,8 +91,25 @@ class BenchmarksTests(unittest.TestCase):
         self.assertEqual(res_no_bw["status"], "missing_profile")
         self.assertEqual(res_no_bw["missing_fields"], ["bodyweight"])
 
-        res_both = bm.score_lift("bench", 100.0, None, None)
-        self.assertEqual(res_both["missing_fields"], ["sex", "bodyweight"])
+        res_all = bm.score_lift("bench", 100.0, None, None)
+        self.assertEqual(res_all["missing_fields"], ["sex", "bodyweight", "age"])
+
+        res_no_age = bm.score_lift("bench", 100.0, 80.0, "M")
+        self.assertEqual(res_no_age["status"], "missing_profile")
+        self.assertEqual(res_no_age["missing_fields"], ["age"])
+        self.assertIsNone(res_no_age["percentile"])
+
+    def test_missing_age_keeps_dots_points_but_not_the_percentile(self):
+        res = bm.score_dots(150.0, 110.0, 190.0, 82.0, "M")
+        self.assertEqual(res["status"], "missing_profile")
+        self.assertEqual(res["missing_fields"], ["age"])
+        self.assertEqual(
+            res["dots"], bm.score_dots(150.0, 110.0, 190.0, 82.0, "M", age=27)["dots"]
+        )
+        self.assertEqual(res["total_kg"], 450.0)
+        self.assertIsNotNone(res["ipf_gl"])
+        self.assertIsNone(res["openpowerlifting_percentile"])
+        self.assertIsNone(res["tier"])
 
     def test_dob_age_mapping_1999_06_15(self):
         age = bm.age_from_dob("1999-06-15", as_of=date(2026, 12, 24))
@@ -207,6 +224,43 @@ class BenchmarksTests(unittest.TestCase):
         self.assertIsNotNone(ev["composite_percentile"])
         self.assertIsNotNone(ev["axis_scores"]["chest"]["current_strength_score"])
         self.assertIsNotNone(ev["axis_scores"]["back"]["current_strength_score"])
+
+    def test_missing_dob_hides_percentiles_but_keeps_raw_strength(self):
+        now = datetime(2026, 12, 24, 18, 0, tzinfo=UTC)
+        sets = [
+            {
+                "exercise_id": eid,
+                "exercise_title": title,
+                "weight_kg": kg,
+                "reps": 5,
+                "rpe": 8.0,
+                "set_type": "normal",
+                "performed_at": now - timedelta(days=3),
+            }
+            for eid, title, kg in (
+                ("ex_barbell_squat", "Squat (Barbell)", 130.0),
+                ("ex_bench_press", "Bench Press (Barbell)", 95.0),
+                ("ex_barbell_deadlift", "Deadlift (Barbell)", 165.0),
+            )
+        ]
+        sr = sa.analyze_strength(sets, as_of=now, fallback_bw_kg=82.0)
+        ev = bm.evaluate_strength_benchmarks(
+            sr, bw_kg=82.0, sex="M", dob=None, baseline="trained", as_of=now
+        )
+        self.assertEqual(ev["status"], "missing_profile")
+        self.assertEqual(ev["missing_fields"], ["age"])
+        self.assertIsNone(ev["composite_percentile"])
+        self.assertIsNone(ev["composite_tier"])
+        self.assertEqual(len(ev["lifts"]), 3)
+        for row in ev["lifts"]:
+            self.assertIsNotNone(row["selected_e1rm_kg"])
+            self.assertIsNone(row["percentile"])
+            self.assertIsNone(row["tier"])
+        self.assertIsNotNone(ev["dots"]["dots"])
+        self.assertIsNone(ev["dots"]["openpowerlifting_percentile"])
+        for axis in ev["axis_scores"].values():
+            self.assertIsNone(axis["current_strength_score"])
+            self.assertIsNone(axis["ghost_60d_score"])
 
     def test_meet_baseline_never_mixes_in_trained_fallback_percentiles(self):
         now = datetime(2026, 12, 24, 18, 0, tzinfo=UTC)

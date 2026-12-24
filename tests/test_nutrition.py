@@ -607,6 +607,49 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(len(log_rows[0]["history"][1]["items"]), 2)
         self.assertEqual(log_rows[1]["history"], [])
 
+    def test_app_food_note_is_listed_until_logged_then_counts(self):
+        note = {
+            "client_id": "ios-food-note-0001",
+            "message_id": "app:ios-food-note-0001",
+            "text": "chicken bowl",
+            "local_date": "2026-12-16",
+            "recorded_at": "2026-12-17T02:00:00+00:00",
+            "source": "ios_app",
+            "status": "pending_parse",
+        }
+        reminder = {"version": 1, "outbox": {}, "app_entries": {"2026-12-16": [note]}}
+        with self.db.get_cursor() as c:
+            c.execute(
+                "UPDATE bot_state SET state=jsonb_build_object('food_log_reminder_v1', %s::jsonb) WHERE athlete_id='alex'",
+                (json.dumps(reminder),),
+            )
+        data = self.query()["data"]
+        self.assertEqual(
+            data["unlogged_app_notes"],
+            [
+                {
+                    "message_id": "app:ios-food-note-0001",
+                    "local_date": "2026-12-16",
+                    "text": "chicken bowl",
+                    "received_at": "2026-12-17T02:00:00+00:00",
+                }
+            ],
+        )
+        self.assertIn("2026-12-16", data["unknown_days"])
+        logged = self.run_cmd(
+            nutrition.log_items,
+            {
+                "local_date": "2026-12-16",
+                "discord_message_id": "app:ios-food-note-0001",
+                "words": "chicken bowl",
+                "items": [{"item": "chicken bowl", "nutrients": {"protein_g": 45}}],
+            },
+        )
+        self.assertEqual(logged["status"], "logged")
+        data = self.query()["data"]
+        self.assertEqual(data["unlogged_app_notes"], [])
+        self.assertNotIn("2026-12-16", data["unknown_days"])
+
     def test_query_reads_only_and_an_empty_log_is_unknown(self):
         data = self.query(days=3)["data"]
         self.assertEqual(data["hit_days"], [])

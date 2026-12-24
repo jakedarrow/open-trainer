@@ -41,6 +41,7 @@ The companion iOS app talks to `trainer.server:application` over HTTPS:
 - `GET /v1/training/running-workouts` — serves Apple Watch WorkoutKit run intervals
 - `GET /v1/checkins/pending` & `POST /v1/checkins/reply` — native in-app post-workout check-ins
 - `POST /v1/bodyweight` — native in-app daily weigh-ins
+- `POST /v1/profile` — optional birthday (year, month and year, or full date) and sex
 
 ### Option A: Render Free Tier
 1. Fork `open-trainer` on GitHub and connect it in [Render](https://render.com) as a Web Service (copy `render.example.yaml` or configure directly).
@@ -66,8 +67,12 @@ trainer pair --url https://<your-service>.onrender.com
 2. Open **OpenTrainer** on iPhone (installed via TestFlight), tap **Scan QR Code**, and scan the QR code in your terminal.
 3. Tap **Test Connection**, grant Apple Health access (and optional Apple Watch scheduling access), and run your first sync (or a one-time 90-day historical backfill).
 
+Birthday and sex are optional. Leaving them blank is never an error; they only
+unlock the strength, DOTS and VO2 max percentiles in Metrics. A year alone or a
+month and year is enough.
+
 ## 5. Start coaching
 
 Open the repository in your coding agent (Claude Code, Codex, Antigravity, etc.). The included `.agents/skills/` teach the agent how to review workouts (`trainer query`), plan your week, and publish approved sessions (`trainer publish`).
 
-Discord and Hevy are completely optional—native in-app check-ins and weigh-ins work directly against your upload server with zero Discord setup required.
+Discord and Hevy are completely optional—native in-app check-ins and weigh-ins work directly against your upload server with zero Discord setup required. If you add Discord later, `trainer checkins --initialize` keeps the check-ins and weigh-ins already recorded in the app.

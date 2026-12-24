@@ -228,6 +228,7 @@ def create_app(db=None, token_hash=None, athlete=None):
                 ("/v1/checkins/pending", "GET"),
                 ("/v1/checkins/reply", "POST"),
                 ("/v1/bodyweight", "POST"),
+                ("/v1/profile", "POST"),
                 ("/v1/exercises", "GET"),
                 ("/v1/lifts/workouts", "POST"),
                 ("/v1/lifts/history", "GET"),
@@ -317,6 +318,8 @@ def create_app(db=None, token_hash=None, athlete=None):
                         if path == "/v1/lifts/workouts"
                         else mobile_api.MAX_CHECKIN_BODY
                         if path == "/v1/checkins/reply"
+                        else mobile_api.MAX_PROFILE_BODY
+                        if path == "/v1/profile"
                         else mobile_api.MAX_BODYWEIGHT_BODY
                     )
                     if length <= 0 or length > max_len:
@@ -341,6 +344,10 @@ def create_app(db=None, token_hash=None, athlete=None):
                         )
                     elif path == "/v1/checkins/reply":
                         payload = mobile_api.record_checkin_reply(
+                            database, target_athlete, body
+                        )
+                    elif path == "/v1/profile":
+                        payload = mobile_api.update_profile(
                             database, target_athlete, body
                         )
                     else:

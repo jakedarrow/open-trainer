@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 # Shared helpers live in trainer_core and discord_checkins; they are
 # re-exported here so existing callers and tests keep their import paths.
 from trainer.discord_checkins import (  # noqa: F401
+    APP_SCOPE,
     STATE_KEY,
     DiscordAPI,
     enqueue,
@@ -302,9 +303,6 @@ def concern_part(concern):
 def has_hevy(session):
     prefixes = tuple(f"{src}:" for src in LIFT_SOURCES)
     return any(a.startswith(prefixes) for a in session.get("aliases", []))
-
-
-has_lift_sets = has_hevy
 
 
 def part_mentioned(part, text):
@@ -1159,7 +1157,7 @@ def tick(store, api, now=None, dry_run=False):
     now = now or datetime.now(UTC)
     root = store.load()
     state = root.get(STATE_KEY)
-    if not state:
+    if not state or state["channel_id"] == APP_SCOPE:
         return {"status": "not_initialized"}
     if state["channel_id"] != api.channel or state["user_id"] != api.user:
         raise ValueError("discord_scope_mismatch")

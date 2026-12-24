@@ -13,7 +13,7 @@ import os
 from zoneinfo import ZoneInfo
 
 from trainer.bodyweight import _clock, deliver, prune
-from trainer.discord_checkins import STATE_KEY, identity
+from trainer.discord_checkins import APP_SCOPE, STATE_KEY, identity
 from trainer.state_store import StateStore
 from trainer.trainer_core import approved, aware_instant as instant, zone_at
 
@@ -151,11 +151,13 @@ def tick(store, api, cfg, now=None, dry_run=False):
     now = now or datetime.now(UTC)
     root = store.load()
     review = root.get(STATE_KEY)
-    if not review:
+    if not review or review["channel_id"] == APP_SCOPE:
         return {"status": "not_initialized"}
     if review["user_id"] != api.user:
         raise ValueError("discord_scope_mismatch")
     state = root.get(KEY) or new_state(now, api.user)
+    if state["user_id"] == APP_SCOPE:
+        state["user_id"] = api.user
     if state["user_id"] != api.user:
         raise ValueError("discord_scope_mismatch")
     zone = zone_at(approved(root), now)
