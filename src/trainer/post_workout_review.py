@@ -794,6 +794,11 @@ def upload_gap_alerted(root):
     ]
 
 
+def long_gaps(gaps, now):
+    """Alerted gaps of at least two days; shorter ones aren't "a few days"."""
+    return [(a, b) for a, b in gaps or () if (b or now) - a >= timedelta(days=2)]
+
+
 def in_alerted_gap(gaps, moment):
     """True when the workout ended inside a gap the sync alert reported."""
     return any(
@@ -848,7 +853,9 @@ def combine_catch_up(state, now, gaps=()):
     )
     if len(sessions) > CATCH_UP_LISTED:
         shown += f"\n- and {len(sessions) - CATCH_UP_LISTED} more"
-    gap = in_alerted_gap(gaps, min(instant(s["end_time"]) for s in sessions))
+    gap = in_alerted_gap(
+        long_gaps(gaps, now), min(instant(s["end_time"]) for s in sessions)
+    )
     intro = (
         "Your phone hadn't synced for a few days, so these workouts came through together:"
         if gap

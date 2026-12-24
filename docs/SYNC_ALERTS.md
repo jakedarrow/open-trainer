@@ -10,19 +10,23 @@ Alerts cannot report a total worker/database outage while that worker cannot run
 ## Notification rules
 
 - HealthKit: use generated_at from the latest successfully imported direct-upload
-  receipt. An old export re-upload does not renew freshness. 48 hours without a
-  fresh export starts a silent suspicion, not an immediate notification.
+  receipt. An old export re-upload does not renew freshness. 8 waking hours
+  without a fresh export start a silent suspicion (configurable via
+  `health.stale_waking_hours` / `HEALTHKIT_STALE_WAKING_HOURS`). Waking hours are
+  those outside review quiet hours in the published travel timezone, because a
+  locked phone rarely uploads overnight. Example: with the last upload at 10:00,
+  the alert arrives soon after 18:00; with the last upload at 21:00, soon after
+  15:00 the next day.
   Repeated server-side upload failures (`import_failed`, `service_unavailable`,
-  or `schema_mismatch`) start a suspicion immediately instead of waiting 48 hours.
+  or `schema_mismatch`) start a suspicion immediately instead of waiting.
   That takes at least two failures since the last successful import, spread over at
   least 5 minutes so one upload's quick retries don't count as an outage. A schema
   mismatch can't clear by itself, so it skips the 5 minutes.
 - Hevy: last completed sync must be at least 24 hours old, with at least two failed
   attempts after that success. Zero-workout/zero-new-row successful syncs count.
   Missing attempts alone are unknown, not proof that the Hevy source failed.
-- Confirm the suspicion on another worker observation at least six hours later
-  (the next 15-minute check, at least 10 minutes later, for repeated HealthKit
-  server-side upload failures).
+- Confirm the suspicion on another worker observation at least 10 minutes later for
+  HealthKit (in practice the next 15-minute check) and 6 hours later for Hevy.
   Healthy data cancels an unsent suspicion. Unknown evidence breaks confirmation.
   No sleep/nap, ring completion or expected-workout inference participates.
 - Use existing review quiet hours (default 22:00–08:00), in the published travel
@@ -34,12 +38,16 @@ Alerts cannot report a total worker/database outage while that worker cannot run
   visible in preview/log status for reconciliation. Do not reset a sent or
   uncertain incident to force a retry.
 - Recovery edits the original message without any mentions. A relapse before
-  24 hours of observed health updates that same message silently. After a healthy
+  24 hours of observed health updates that same message silently, with one
+  exception: a phone that uploads and then goes silent for the full limit again is a
+  new outage and gets a new mention. After a healthy
   observation at least 24 hours after recovery, close/rearm the incident. A new
-  outage still needs its own six-hour confirmation. An unsent suspicion can be
+  outage still needs its own confirmation. An unsent suspicion can be
   cancelled immediately; it never produced a user notification.
 - Expected offline time must be explicitly configured. Do not infer it from a trip
-  or suppress all travel alerts. Offline time does not count toward confirmation.
+  or suppress all travel alerts. Offline time counts toward neither
+  the waking-hours limit nor confirmation. Only a newer export resolves an alert
+  that was already sent; a snooze or timezone change does not.
 
 Messages distinguish missing phone uploads, rejected uploads and failed server
 imports, or a Hevy server sync problem. They include the last source success in
