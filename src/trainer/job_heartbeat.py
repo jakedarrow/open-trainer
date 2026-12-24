@@ -116,7 +116,7 @@ GROUP BY job, runner
 """
 
 
-def taken_over(rows):
+def taken_over(rows, already=()):
     """Jobs whose latest GitHub run came after the Pi's last success, when the Pi
     was already outside its window at that run's start.
 
@@ -125,7 +125,8 @@ def taken_over(rows):
     Pi has never run is GitHub's as before, not a takeover. A GitHub run while the
     Pi was within its window (a failed skip check, a lock race) isn't one either.
     When the Pi actually ran on schedule (just failed) and GitHub's fallback run
-    also failed, it's a shared upstream failure rather than a Pi takeover.
+    also failed, it's a shared upstream failure rather than a Pi takeover. That
+    never ends a takeover in `already`: only a Pi success does.
     """
     by = {(r["job"], r["runner"]): r for r in rows}
     jobs = []
@@ -140,7 +141,7 @@ def taken_over(rows):
             gh_succeeded = (
                 gh["last_success"] is not None and gh["last_success"] >= gh["last_run"]
             )
-            if pi_ran_on_time and not gh_succeeded:
+            if pi_ran_on_time and not gh_succeeded and job not in already:
                 continue
             jobs.append(job)
     return jobs
@@ -157,7 +158,8 @@ def transition(state, rows, now):
             return None  # No Pi yet: GitHub runs as it always has, nothing to say.
         state = dict(version=1, mode="pi", changed_at=now.isoformat(), alert=None)
     state = dict(state)
-    jobs = taken_over(rows)
+    already = state.get("jobs") or () if state["mode"] == "github" else ()
+    jobs = taken_over(rows, already)
     mode = "github" if jobs else "pi"
     if mode == state["mode"]:
         if mode == "github" and state.get("jobs") != jobs:
