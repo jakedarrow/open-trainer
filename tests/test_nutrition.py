@@ -233,6 +233,38 @@ class ValidationTests(unittest.TestCase):
                 nutrition.validate_log(bad)
 
 
+class AppNoteTests(unittest.TestCase):
+    def test_every_unlogged_note_is_listed_oldest_first_whatever_its_age(self):
+        def note(mid, day, status="pending_parse"):
+            return {
+                "message_id": mid,
+                "text": "rice and beans",
+                "recorded_at": f"{day}T18:00:00+00:00",
+                "status": status,
+            }
+
+        state = {
+            "app_entries": {
+                "2026-12-16": [note("app:new-note-1", "2026-12-16")],
+                "2026-09-01": [
+                    note("app:old-note-1", "2026-09-01"),
+                    note("app:done-note-1", "2026-09-01", status="parsed"),
+                ],
+                "2026-11-30": [note("app:mid-note-1", "2026-11-30")],
+            }
+        }
+        notes = nutrition.unlogged_app_notes(state)
+        self.assertEqual(
+            [(n["message_id"], n["local_date"]) for n in notes],
+            [
+                ("app:old-note-1", "2026-09-01"),
+                ("app:mid-note-1", "2026-11-30"),
+                ("app:new-note-1", "2026-12-16"),
+            ],
+        )
+        self.assertEqual(nutrition.unlogged_app_notes(None), [])
+
+
 class LogCorrectTests(unittest.TestCase):
     """Pure unit tests for correct_log so they run even without a Postgres test DB."""
 
@@ -617,7 +649,19 @@ class DatabaseTests(unittest.TestCase):
             "source": "ios_app",
             "status": "pending_parse",
         }
-        reminder = {"version": 1, "outbox": {}, "app_entries": {"2026-12-16": [note]}}
+        old_note = dict(
+            note,
+            client_id="ios-food-note-0000",
+            message_id="app:ios-food-note-0000",
+            text="eggs and toast",
+            local_date="2026-11-20",
+            recorded_at="2026-11-20T16:00:00+00:00",
+        )
+        reminder = {
+            "version": 1,
+            "outbox": {},
+            "app_entries": {"2026-12-16": [note], "2026-11-20": [old_note]},
+        }
         with self.db.get_cursor() as c:
             c.execute(
                 "UPDATE bot_state SET state=jsonb_build_object('food_log_reminder_v1', %s::jsonb) WHERE athlete_id='alex'",
@@ -628,11 +672,17 @@ class DatabaseTests(unittest.TestCase):
             data["unlogged_app_notes"],
             [
                 {
+                    "message_id": "app:ios-food-note-0000",
+                    "local_date": "2026-11-20",
+                    "text": "eggs and toast",
+                    "received_at": "2026-11-20T16:00:00+00:00",
+                },
+                {
                     "message_id": "app:ios-food-note-0001",
                     "local_date": "2026-12-16",
                     "text": "chicken bowl",
                     "received_at": "2026-12-17T02:00:00+00:00",
-                }
+                },
             ],
         )
         self.assertIn("2026-12-16", data["unknown_days"])
@@ -647,7 +697,10 @@ class DatabaseTests(unittest.TestCase):
         )
         self.assertEqual(logged["status"], "logged")
         data = self.query()["data"]
-        self.assertEqual(data["unlogged_app_notes"], [])
+        self.assertEqual(
+            [n["message_id"] for n in data["unlogged_app_notes"]],
+            ["app:ios-food-note-0000"],
+        )
         self.assertNotIn("2026-12-16", data["unknown_days"])
 
     def test_query_reads_only_and_an_empty_log_is_unknown(self):

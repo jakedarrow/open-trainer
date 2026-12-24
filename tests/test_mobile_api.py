@@ -538,10 +538,9 @@ class RealStateStoreTests(unittest.TestCase):
 
     def test_app_food_note_reaches_the_coach_and_is_logged_once(self):
         self.record_everything()
-        week = (date(2026, 12, 14), date(2026, 12, 20))
         reminder = self.state["bot_state"][food_log_reminder.KEY]
         self.assertEqual(
-            nutrition.unlogged_app_notes(reminder, *week),
+            nutrition.unlogged_app_notes(reminder),
             [
                 {
                     "message_id": "app:ios-food-note-0001",
@@ -565,7 +564,7 @@ class RealStateStoreTests(unittest.TestCase):
         self.assertEqual(len(self.state["food_log"]), 1)
         reminder = self.state["bot_state"][food_log_reminder.KEY]
         self.assertEqual(reminder["app_entries"]["2026-12-20"][0]["status"], "parsed")
-        self.assertEqual(nutrition.unlogged_app_notes(reminder, *week), [])
+        self.assertEqual(nutrition.unlogged_app_notes(reminder), [])
 
         unknown = dict(spec, discord_message_id="app:not-a-real-note")
         with self.db.get_cursor() as c, self.assertRaises(nutrition.NutritionError):
