@@ -77,7 +77,11 @@ Monday–Sunday program) and getting the athlete's approval for it.
   exercise class × block purpose; enforce all personal constraints and effort caps.
   Default to reps first, then the smallest loadable step at the top of the range
   (or a larger jump on a clear overshoot sized by RPE/reps). Give every hold or
-  jump a one-line reason (e.g. `"Row 115 -> 125: 15 reps at RPE 7, clearly light"`).
+  jump a one-line reason (e.g. `"Row 115 -> 125: 15 reps at RPE 7, clearly light"`),
+  plus a way up and a ceiling for the session. A weight below the last normal session
+  names that weight, the reason, and what earns it back. If the athlete went past the
+  prescription on a lift in the last two sessions, change the dose or ask why; don't
+  repeat the same note.
 - **Unfinished calendar week:** don't blanket-block until Monday midnight. Mark
   outstanding sessions as pending; when drafting before the week's last lift, write
   its increase as a condition in the exercise note (`docs/PROGRESSION.md`).
@@ -107,7 +111,8 @@ Monday–Sunday program) and getting the athlete's approval for it.
 
 Draft each session completely enough to publish: kind, time, plain-text Calendar
 description (one item per line; `docs/COACHING_PUBLICATION.md`), `hevy_routine`
-(put cues in each exercise's `notes`; Hevy drops routine-level notes), and
+(put cues, and each main lift's reason, way up and ceiling, in the exercise's
+`notes`; Hevy drops routine-level notes), and
 `watch_run`. Planned runs and lifts default to `track_completion: true`; set
 `track_completion: false` only for genuinely optional/conditional sessions (and
 restore `true` if a previously optional session becomes required again).

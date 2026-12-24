@@ -8,6 +8,9 @@ All notable changes to Open Trainer are documented here.
   early or late sessions are compared with the right prescription and no longer
   count as missed. New fields: `moved_from`, `moved_sessions`. Publishing now stores
   each routine's title.
+- Progression rules: every main lift's Hevy note gives a reason, a way up and a
+  ceiling; a lighter weight says what earns it back; a prescription the athlete has
+  gone past twice is changed, not repeated.
 
 ## v0.1.2 — Food-log reminder fix
 
