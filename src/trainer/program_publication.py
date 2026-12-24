@@ -1203,6 +1203,7 @@ def finalize_plan(state, snapshot, now):
             specs[sid] = dict(
                 captured_at=entry["verified_at"],
                 routine_id=entry["routine_id"],
+                title=spec["payload"]["title"],
                 exercises=entry.get("exercises") or routine_snapshot(spec["payload"]),
             )
             hevy_receipt[sid] = dict(

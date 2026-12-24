@@ -160,7 +160,7 @@ routines are skipped. Claim/verify follow the Connected-tool workflow below.
 `commit` refuses until the Hevy routines are verified, then activates the
 program, attaches `hevy_routines` and `watch_running_workouts` in the same
 transaction, snapshots each routine's prescription as read back from Hevy in
-`hevy_routines.routine_specs[session_id]` = {captured_at, routine_id, exercises}
+`hevy_routines.routine_specs[session_id]` = {captured_at, routine_id, title, exercises}
 (Hevy overwrites a routine with performed values after a workout, so this is
 the record of what was prescribed; carried routines keep their snapshot), reads the Watch document back through the phone's endpoint code
 and prints one receipt (Calendar events, Hevy routines created/updated/carried,

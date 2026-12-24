@@ -1113,6 +1113,10 @@ class CommitTests(unittest.TestCase):
         self.assertEqual(
             (spec["routine_id"], spec["captured_at"]), ("new-1", NOW.isoformat())
         )
+        payload = manifest["publication_plan"]["hevy"]["routines"]["nov01-lift"][
+            "payload"
+        ]
+        self.assertEqual(spec["title"], payload["title"])
         bench = spec["exercises"][1]
         self.assertEqual(
             (

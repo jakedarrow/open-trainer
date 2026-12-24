@@ -517,6 +517,202 @@ class AdherenceTests(unittest.TestCase):
         )
 
 
+def lift_day(date_, sid, name, label):
+    return day(date_, "lift", sid, "17:30", 60, f"PT - {name} – {label}")
+
+
+def spec(*titles, title=None):
+    return {
+        "captured_at": "2030-01-01T00:00:00Z",
+        "exercises": [{"title": t, "sets": [routine_set(100, 6, 8)]} for t in titles],
+        **({"title": title} if title else {}),
+    }
+
+
+class MovedLiftTests(unittest.TestCase):
+    """Invented week: Tue Jan 8 Legs, Thu Jan 10 Upper, program Jan 6 to 12 2030."""
+
+    LEGS = lift_day("2030-01-08", "tue", "Legs", "Tue, Jan 8")
+    UPPER = lift_day("2030-01-10", "thu", "Upper", "Thu, Jan 10")
+
+    def plan(self, days, aid="rev1", approved="2030-01-05T20:00:00+00:00", specs=None):
+        specs = specs or {
+            "tue": spec("Squat (Barbell)"),
+            "thu": spec("Bench Press (Barbell)"),
+        }
+        return approval(
+            aid, "block", approved, "2030-01-06", "2030-01-12", days, {}, specs
+        )
+
+    def run_days(self, plans, lifts, today="2030-01-13", first="2030-01-06"):
+        rows, sets = [], []
+        for i, (start, title, exercise) in enumerate(lifts):
+            rows.append(workout("hevy", f"w{i}", "strength", start, 60, title))
+            sets += lift_sets(f"w{i}", start, [(exercise, [(100, 8)])])
+        end = date.fromisoformat(today)
+        return compare(
+            {
+                "approved_coaching_weeks": {p["approval_id"]: p for p in plans},
+                "approved_program_history_v1": {},
+            },
+            first=date.fromisoformat(first),
+            today=end,
+            now=datetime(end.year, end.month, end.day, 20, tzinfo=UTC),
+            items=group_workouts(rows, sets),
+        )
+
+    def counts(self, days):
+        return adherence.adherence_summary(list(days.values()))["by_kind"]["lift"]
+
+    def test_swapped_days_match_the_routines_done(self):
+        days = self.run_days(
+            [self.plan([self.LEGS, self.UPPER])],
+            [
+                (
+                    "2030-01-08T17:30:00-08:00",
+                    "Thu Jan 10 • Upper",
+                    "Bench Press (Barbell)",
+                ),
+                ("2030-01-10T17:30:00-08:00", "Tue Jan 8 • Legs", "Squat (Barbell)"),
+            ],
+        )
+        self.assertEqual(
+            self.counts(days),
+            {"matched": 2, "unknown": 0, "pending": 0, "unplanned": 0},
+        )
+        (tuesday,) = days["2030-01-08"]["sessions"]
+        self.assertEqual(tuesday["planned"]["session_id"], "thu")
+        self.assertEqual(tuesday["moved_from"], "2030-01-10")
+        self.assertEqual(tuesday["lift"]["summary"]["omitted"], [])
+        self.assertEqual(
+            days["2030-01-08"]["moved_sessions"][0]["done_on"], "2030-01-10"
+        )
+
+    def test_late_session_matches_after_its_program_ended(self):
+        days = self.run_days(
+            [self.plan([self.UPPER])],
+            [
+                (
+                    "2030-01-13T10:00:00-08:00",
+                    "Thu Jan 10 • Upper",
+                    "Bench Press (Barbell)",
+                )
+            ],
+        )
+        self.assertIsNone(days["2030-01-13"]["approval_id"])
+        self.assertEqual(self.counts(days)["matched"], 1)
+        self.assertEqual(self.counts(days)["unknown"], 0)
+
+    def test_session_done_before_the_window_is_not_missing_or_pending(self):
+        early = [
+            ("2030-01-08T17:30:00-08:00", "Thu Jan 10 • Upper", "Bench Press (Barbell)")
+        ]
+        for today in ("2030-01-10", "2030-01-12"):
+            days = self.run_days([self.plan([self.UPPER])], early, today, "2030-01-10")
+            self.assertEqual(days["2030-01-10"]["sessions"], [])
+            self.assertEqual(
+                days["2030-01-10"]["moved_sessions"][0]["done_on"], "2030-01-08"
+            )
+
+    def test_freestyle_workout_matches_by_date_only(self):
+        plan = [self.plan([self.LEGS, self.UPPER])]
+        days = self.run_days(
+            plan, [("2030-01-08T17:30:00-08:00", "Evening workout", "Squat (Barbell)")]
+        )
+        self.assertEqual(
+            days["2030-01-08"]["sessions"][0]["planned"]["session_id"], "tue"
+        )
+        self.assertNotIn("moved_from", days["2030-01-08"]["sessions"][0])
+        days = self.run_days(
+            plan, [("2030-01-09T17:30:00-08:00", "Evening workout", "Squat (Barbell)")]
+        )
+        self.assertEqual(
+            self.counts(days),
+            {"matched": 0, "unknown": 2, "pending": 0, "unplanned": 1},
+        )
+
+    def test_stored_routine_title_matches_without_a_date_in_it(self):
+        specs = {
+            "tue": spec("Squat (Barbell)", title="Leg day"),
+            "thu": spec("Bench Press (Barbell)", title="Push day"),
+        }
+        days = self.run_days(
+            [self.plan([self.LEGS, self.UPPER], specs=specs)],
+            [("2030-01-08T17:30:00-08:00", "push  DAY", "Bench Press (Barbell)")],
+        )
+        self.assertEqual(
+            days["2030-01-08"]["sessions"][0]["planned"]["session_id"], "thu"
+        )
+
+    def test_reused_session_id_with_a_new_routine_is_a_different_session(self):
+        # Upper is done early, so a revision puts Legs in Thursday's slot.
+        legs_thu = lift_day("2030-01-10", "thu", "Legs", "Thu, Jan 10")
+        specs = {"tue": spec("Squat (Barbell)"), "thu": spec("Squat (Barbell)")}
+        days = self.run_days(
+            [
+                self.plan([self.LEGS, self.UPPER]),
+                self.plan(
+                    [self.LEGS, legs_thu], "rev2", "2030-01-10T05:00:00+00:00", specs
+                ),
+            ],
+            [
+                (
+                    "2030-01-08T17:30:00-08:00",
+                    "Thu Jan 10 • Upper",
+                    "Bench Press (Barbell)",
+                ),
+                ("2030-01-10T17:30:00-08:00", "Thu Jan 10 • Legs", "Squat (Barbell)"),
+            ],
+        )
+        self.assertEqual(
+            self.counts(days),
+            {"matched": 2, "unknown": 0, "pending": 0, "unplanned": 0},
+        )
+        self.assertEqual(
+            days["2030-01-08"]["moved_sessions"][0]["rescheduled_to"], "2030-01-10"
+        )
+
+    def test_old_routine_opened_on_the_rescheduled_day(self):
+        legs_wed = lift_day("2030-01-09", "wed", "Legs", "Wed, Jan 9")
+        days = self.run_days(
+            [
+                self.plan([self.LEGS]),
+                self.plan([self.LEGS, legs_wed], "rev2", "2030-01-09T05:00:00+00:00"),
+            ],
+            [("2030-01-09T17:30:00-08:00", "Tue Jan 8 • Legs", "Squat (Barbell)")],
+        )
+        self.assertEqual(
+            self.counts(days),
+            {"matched": 1, "unknown": 0, "pending": 0, "unplanned": 0},
+        )
+        self.assertEqual(
+            days["2030-01-09"]["sessions"][0]["planned"]["session_id"], "wed"
+        )
+
+    def test_same_named_lifts_planned_together_still_show_a_miss(self):
+        legs_wed = lift_day("2030-01-09", "wed", "Legs", "Wed, Jan 9")
+        days = self.run_days(
+            [self.plan([self.LEGS, legs_wed])],
+            [("2030-01-09T17:30:00-08:00", "Tue Jan 8 • Legs", "Squat (Barbell)")],
+        )
+        self.assertEqual(self.counts(days)["matched"], 1)
+        self.assertEqual(self.counts(days)["unknown"], 1)
+
+    def test_a_repeated_routine_counts_once(self):
+        days = self.run_days(
+            [self.plan([self.LEGS])],
+            [
+                ("2030-01-08T17:30:00-08:00", "Tue Jan 8 • Legs", "Squat (Barbell)"),
+                ("2030-01-11T17:30:00-08:00", "Tue Jan 8 • Legs", "Squat (Barbell)"),
+            ],
+        )
+        self.assertEqual(
+            self.counts(days),
+            {"matched": 1, "unknown": 0, "pending": 0, "unplanned": 1},
+        )
+        self.assertEqual(days["2030-01-08"]["sessions"][0]["status"], "matched")
+
+
 class ProgressionTests(unittest.TestCase):
     def lift(self, identity, start, exercises):
         row = workout("hevy", identity, "strength", start, 45)

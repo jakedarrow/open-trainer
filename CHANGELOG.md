@@ -2,6 +2,13 @@
 
 All notable changes to Open Trainer are documented here.
 
+## Unreleased
+
+- `trainer query adherence` matches a lift to the routine it names, so swapped,
+  early or late sessions are compared with the right prescription and no longer
+  count as missed. New fields: `moved_from`, `moved_sessions`. Publishing now stores
+  each routine's title.
+
 ## v0.1.2 — Food-log reminder fix
 
 - The evening food-log reminder is no longer skipped because of a morning
