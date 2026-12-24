@@ -233,11 +233,20 @@ that day ended. A later revision never rewrites what was prescribed earlier;
 approvals without dated sessions are listed as `undated_approvals_ignored`.
 Each planned run or lift becomes one row:
 
-- `matched`: a synced workout of the same kind that day (closest start time).
+- `matched`: a synced workout. A lift whose title is a planned routine's title (or
+  starts with its date, "Thu Dec 24 • Upper") matches that session up to 7 days
+  either side, using only plans approved before the workout started. `moved_from`
+  gives the planned date when it was another day. Any other workout matches a
+  planned session of the same kind that day (closest start time).
 - `unknown`: scheduled, finished, and nothing synced. This is not evidence the
   session was skipped. `pending` means it has not finished yet.
 - `unplanned`: a run or lift with no planned session of that kind that day.
   Other activity (cycling, walks, hikes) is listed under `other_activity`.
+
+A planned lift done on another day (`done_on`) or moved by a revision approved that
+day or later (`rescheduled_to`) is listed under its date's `moved_sessions`, not as
+`unknown`. If the rescheduled session isn't done either, it is `unknown` on its new date.
+Runs match by date only.
 
 Recovery/walk/travel/review entries appear in `planned_non_training`, unscored.
 `duration` gives planned vs actual minutes. Planned minutes come from the typed
@@ -250,7 +259,7 @@ pattern), `omitted` and `added`, plus working sets x reps x load. The prescripti
 must be structured Hevy routine data, in this order:
 
 1. `implementation_state.hevy_routines.routine_specs[session_id]`, a routine spec
-   stored at publication: `{captured_at, routine_id, exercises}`, with exercises in
+   stored at publication: `{captured_at, routine_id, title, exercises}`, with exercises in
    Hevy's routine shape (`title`, `sets[{type, weight_kg, reps, rep_range}]`).
 2. With `--external`, a read-only GET of the routine linked in
    `hevy_routines.routines[session_id]`. Hevy can overwrite a routine with the
