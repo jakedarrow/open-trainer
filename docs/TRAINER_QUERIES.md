@@ -233,18 +233,19 @@ that day ended. A later revision never rewrites what was prescribed earlier;
 approvals without dated sessions are listed as `undated_approvals_ignored`.
 Each planned run or lift becomes one row:
 
-- `matched`: a synced workout. A lift whose title is a planned routine's title (or
-  starts with its date, "Thu Dec 24 • Upper") matches that session up to 7 days
-  either side, using only plans approved before the workout started. `moved_from`
-  gives the planned date when it was another day. Any other workout matches a
-  planned session of the same kind that day (closest start time).
+- `matched`: a synced workout. A lift whose title names one of that day's
+  planned routines matches it. Otherwise, a lift that names a routine planned within
+  7 days either side (by its title, or its date as in "Thu Jan 10 • Upper") matches
+  that session, using only plans approved before the workout started, and
+  `moved_from` gives the planned date. Any other workout matches a planned session
+  of the same kind that day (closest start time).
 - `unknown`: scheduled, finished, and nothing synced. This is not evidence the
   session was skipped. `pending` means it has not finished yet.
 - `unplanned`: a run or lift with no planned session of that kind that day.
   Other activity (cycling, walks, hikes) is listed under `other_activity`.
 
-A planned lift done on another day (`done_on`) or moved by a revision approved that
-day or later (`rescheduled_to`) is listed under its date's `moved_sessions`, not as
+A planned lift done on another day (`done_on`) or moved to later that week by
+a revision approved that day or later (`rescheduled_to`) is listed under its date's `moved_sessions`, not as
 `unknown`. If the rescheduled session isn't done either, it is `unknown` on its new date.
 Runs match by date only.
 
