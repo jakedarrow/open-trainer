@@ -1,8 +1,9 @@
 """Evening reminder to post the day's food in #nutrition.
 
 One message per local day, inside an evening window, skipped when the athlete has
-already posted in #nutrition that day. It only asks; nothing here reads or
-parses food. Delivery uses the weigh-in prompt contract: an outbox key per
+already posted in #nutrition since local noon. A morning post is usually
+yesterday's food or a weigh-in, so it doesn't count. It only asks; nothing here
+reads or parses food. Delivery uses the weigh-in prompt contract: an outbox key per
 local day, a durable claim before the send, reconciliation from Discord history
 after a failed send, and quiet hours.
 """
@@ -23,6 +24,8 @@ TEXT = (
     "(or fraction of a pack), milk or protein brand, and bread/tortilla size help most."
 )
 DISCORD_EPOCH_MS = 1420070400000
+# Only posts from this local time on count as today's food log.
+POSTED_FROM = time(12)
 # The reconciliation search starts this long before the claim, for clock skew.
 HISTORY_MARGIN = timedelta(minutes=5)
 
@@ -91,11 +94,11 @@ def snowflake(moment):
 
 
 def window(cfg, zone, now):
-    """Local midnight, window start, window end and the local date."""
+    """Start of today's food posts, window start, window end and the local date."""
     tz = ZoneInfo(zone)
     day = now.astimezone(tz).date()
     return (
-        datetime.combine(day, time(0), tz),
+        datetime.combine(day, POSTED_FROM, tz),
         datetime.combine(day, cfg["start"], tz),
         datetime.combine(day, cfg["deadline"], tz),
         str(day),
@@ -111,11 +114,11 @@ def new_state(now, user_id):
     }
 
 
-def posted_today(api, day_start, now):
-    """The athlete has a message in #nutrition between local midnight and now."""
+def posted_today(api, posted_from, now):
+    """The athlete has a message in #nutrition between local noon and now."""
     return any(
         str(m["author"]["id"]) == api.user and instant(m["timestamp"]) <= now
-        for m in api.messages(snowflake(day_start))
+        for m in api.messages(snowflake(posted_from))
     )
 
 
@@ -156,7 +159,7 @@ def tick(store, api, cfg, now=None, dry_run=False):
     if state["user_id"] != api.user:
         raise ValueError("discord_scope_mismatch")
     zone = zone_at(approved(root), now)
-    day_start, start, end, day = window(cfg, zone, now)
+    posted_from, start, end, day = window(cfg, zone, now)
     key = "reminder:" + day
     settled = settle_lapsed_claims(state, now)
     entry = state["outbox"].get(key)
@@ -184,7 +187,7 @@ def tick(store, api, cfg, now=None, dry_run=False):
     if getattr(api, "bot_id", None) is None:
         api.check()
     skipped = False
-    if due and posted_today(api, day_start, now):
+    if due and posted_today(api, posted_from, now):
         skipped = True
         if entry is not None:
             entry["status"] = "expired"  # he posted before the reminder went out
