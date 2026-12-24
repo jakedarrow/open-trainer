@@ -142,7 +142,10 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(len(api.sent), 1)
         event = api.sent[0]
         self.assertTrue(event["proactive"])
-        self.assertIn("Evening food log", event["content"])
+        self.assertIn("Evening food log: drop what you ate today.", event["content"])
+        self.assertIn("bread/tortilla size", event["content"])
+        self.assertNotIn("\n-", event["content"])
+        self.assertLessEqual(len(event["content"]), 200)
         self.assertEqual(
             store.root[KEY]["outbox"]["reminder:2026-12-14"]["status"], "sent"
         )

@@ -233,6 +233,198 @@ class ValidationTests(unittest.TestCase):
                 nutrition.validate_log(bad)
 
 
+class LogCorrectTests(unittest.TestCase):
+    """Pure unit tests for correct_log so they run even without a Postgres test DB."""
+
+    class FakeCursor:
+        def __init__(self, portions, logs):
+            self.portions = portions
+            self.logs = logs
+            self._result = []
+
+        def execute(self, sql, params=()):
+            q = " ".join(sql.split())
+            if q.startswith("SELECT id, name, aliases, nutrients"):
+                self._result = list(self.portions)
+            elif q.startswith("SELECT id, local_date, item_index"):
+                athlete, mid = params
+                self._result = [
+                    dict(r)
+                    for r in self.logs
+                    if r["athlete_id"] == athlete and r["discord_message_id"] == mid
+                ]
+                self._result.sort(key=lambda r: r["item_index"])
+            elif q.startswith("DELETE FROM food_log"):
+                athlete, mid = params
+                self.logs[:] = [
+                    r
+                    for r in self.logs
+                    if not (
+                        r["athlete_id"] == athlete and r["discord_message_id"] == mid
+                    )
+                ]
+                self._result = []
+            elif q.startswith("INSERT INTO food_log"):
+                (
+                    athlete,
+                    local_date,
+                    mid,
+                    item_index,
+                    words,
+                    item,
+                    portion_id,
+                    amount,
+                    nutrients_json,
+                    tolerance,
+                    status,
+                    history_json,
+                ) = params
+                self.logs.append(
+                    {
+                        "id": len(self.logs) + 100,
+                        "athlete_id": athlete,
+                        "local_date": local_date,
+                        "discord_message_id": mid,
+                        "item_index": item_index,
+                        "words": words,
+                        "item": item,
+                        "portion_id": portion_id,
+                        "amount": amount,
+                        "nutrients": json.loads(nutrients_json),
+                        "tolerance": tolerance,
+                        "status": status,
+                        "history": json.loads(history_json),
+                    }
+                )
+                self._result = []
+            else:
+                raise AssertionError(f"unexpected SQL: {q}")
+
+        def fetchall(self):
+            return list(self._result)
+
+    def test_correct_log_replaces_rows_and_preserves_history(self):
+        now = datetime(2026, 12, 18, 5, 0, tzinfo=timezone.utc)
+        portions = [
+            {
+                "id": 1,
+                "name": "my shake",
+                "aliases": ["usual shake"],
+                "nutrients": {"protein_g": 40.0, "kcal": 300.0},
+                "tolerance": 0.10,
+                "source": "label",
+                "generic": False,
+            }
+        ]
+        logs = [
+            {
+                "id": 10,
+                "athlete_id": "alex",
+                "local_date": date(2026, 12, 16),
+                "discord_message_id": "1001",
+                "item_index": 0,
+                "words": "two shakes and a burrito",
+                "item": "burrito part 1",
+                "portion_id": None,
+                "amount": 1.0,
+                "nutrients": {"protein_g": 20.0, "kcal": 200.0},
+                "tolerance": 0.25,
+                "status": "estimated",
+                "history": [{"note": "prior_edit"}],
+            },
+            {
+                "id": 11,
+                "athlete_id": "alex",
+                "local_date": date(2026, 12, 16),
+                "discord_message_id": "1001",
+                "item_index": 1,
+                "words": "two shakes and a burrito",
+                "item": "burrito part 2",
+                "portion_id": None,
+                "amount": 1.0,
+                "nutrients": {"protein_g": 15.0, "kcal": 150.0},
+                "tolerance": 0.25,
+                "status": "estimated",
+                "history": [],
+            },
+        ]
+        c = self.FakeCursor(portions, logs)
+        spec = {
+            "local_date": "2026-12-16",
+            "discord_message_id": "1001",
+            "words": "two shakes and a burrito",
+            "items": [
+                {"item": "two shakes", "portion": "usual shake", "amount": 2},
+                {
+                    "item": "whole burrito filling",
+                    "nutrients": {"protein_g": 80, "kcal": 700},
+                    "tolerance": 0.35,
+                },
+            ],
+        }
+        res = nutrition.correct_log(c, "alex", spec, now)
+        self.assertEqual(res["status"], "corrected")
+        self.assertEqual(res["replaced_rows"], 2)
+        self.assertEqual(len(logs), 2)
+        self.assertEqual(logs[0]["status"], "confirmed")
+        self.assertEqual(logs[0]["nutrients"]["protein_g"], 80.0)
+        self.assertEqual(logs[1]["tolerance"], 0.35)
+        self.assertEqual(len(logs[0]["history"]), 2)
+        self.assertEqual(logs[0]["history"][0], {"note": "prior_edit"})
+        self.assertEqual(len(logs[0]["history"][1]["items"]), 2)
+        self.assertEqual(logs[1]["history"], [])
+
+    def test_correct_log_rejects_unknown_message_and_unknown_portion_safely(self):
+        now = datetime(2026, 12, 18, 5, 0, tzinfo=timezone.utc)
+        existing = [
+            {
+                "id": 10,
+                "athlete_id": "alex",
+                "local_date": date(2026, 12, 16),
+                "discord_message_id": "1001",
+                "item_index": 0,
+                "words": "eggs",
+                "item": "eggs",
+                "portion_id": None,
+                "amount": 1.0,
+                "nutrients": {"protein_g": 18.0, "kcal": 210.0},
+                "tolerance": 0.25,
+                "status": "estimated",
+                "history": [],
+            }
+        ]
+        c = self.FakeCursor([], existing)
+        with self.assertRaises(NutritionError) as ctx:
+            nutrition.correct_log(
+                c,
+                "alex",
+                {
+                    "local_date": "2026-12-16",
+                    "discord_message_id": "9999",
+                    "words": "x",
+                    "items": [{"item": "x", "nutrients": {"protein_g": 10}}],
+                },
+                now,
+            )
+        self.assertIn("log_not_found:9999", str(ctx.exception))
+
+        # Unknown portion fails BEFORE deleting existing rows.
+        with self.assertRaises(NutritionError) as ctx:
+            nutrition.correct_log(
+                c,
+                "alex",
+                {
+                    "local_date": "2026-12-16",
+                    "discord_message_id": "1001",
+                    "words": "eggs",
+                    "items": [{"item": "eggs", "portion": "missing", "amount": 1}],
+                },
+                now,
+            )
+        self.assertIn("portion_not_found:missing", str(ctx.exception))
+        self.assertEqual(len(existing), 1)
+
+
 URL = os.getenv("TRAINER_TEST_DATABASE_URL") or os.getenv(
     "STATE_STORE_TEST_DATABASE_URL"
 )
@@ -364,6 +556,56 @@ class DatabaseTests(unittest.TestCase):
             portion_history = c.fetchone()["history"]
         self.assertEqual(history[0]["nutrients"]["protein_g"], 74.0)
         self.assertEqual(portion_history[0]["nutrients"]["protein_g"], 37.0)
+
+        # A log correction replaces the message's rows (even with a different item
+        # count), preserves earlier history, and updates nutrition query totals.
+        with self.assertRaises(NutritionError):
+            self.run_cmd(
+                nutrition.correct_log,
+                dict(log, discord_message_id="9999"),
+                now,
+            )
+        later = now + timedelta(minutes=5)
+        corrected = self.run_cmd(
+            nutrition.correct_log,
+            {
+                "local_date": "2026-12-16",
+                "discord_message_id": "1001",
+                "words": "two of the usual shakes and a big burrito",
+                "items": [
+                    {
+                        "item": "two of the usual shakes",
+                        "portion": "The Usual Shake",
+                        "amount": 2,
+                    },
+                    {
+                        "item": "a big burrito",
+                        "nutrients": {"protein_g": 105, "kcal": 1100},
+                        "tolerance": 0.35,
+                    },
+                    {
+                        "item": "side glass of milk",
+                        "nutrients": {"protein_g": 8, "kcal": 90},
+                    },
+                ],
+            },
+            later,
+        )
+        self.assertEqual(corrected["status"], "corrected")
+        self.assertEqual(corrected["replaced_rows"], 2)
+        day = {d["date"]: d for d in self.query()["data"]["days"]}["2026-12-16"]
+        self.assertEqual(day["items"], 3)
+        self.assertEqual(day["protein_g"]["best"], 197.0)
+        self.assertTrue(day["hit"])
+        with self.db.get_cursor() as c:
+            c.execute(
+                "SELECT item_index, history FROM food_log WHERE discord_message_id='1001' ORDER BY item_index"
+            )
+            log_rows = c.fetchall()
+        self.assertEqual(len(log_rows), 3)
+        self.assertEqual(log_rows[0]["history"][0]["nutrients"]["protein_g"], 74.0)
+        self.assertEqual(len(log_rows[0]["history"][1]["items"]), 2)
+        self.assertEqual(log_rows[1]["history"], [])
 
     def test_query_reads_only_and_an_empty_log_is_unknown(self):
         data = self.query(days=3)["data"]
