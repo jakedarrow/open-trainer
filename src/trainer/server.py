@@ -48,6 +48,22 @@ def upload_athlete():
     )
 
 
+def failure_athlete(database, athlete=None):
+    """Who a failed upload is recorded for, even when the settings are what broke.
+
+    The server stores uploads for one athlete, so without usable settings the
+    athlete of the latest accepted upload is the right one.
+    """
+    try:
+        return athlete or upload_athlete()
+    except settings.SettingsError:
+        with database.get_cursor() as cur:
+            cur.execute(
+                "SELECT athlete_id FROM health_upload_receipt ORDER BY completed_at DESC LIMIT 1"
+            )
+            return cur.fetchone()["athlete_id"]
+
+
 class UploadError(Exception):
     def __init__(self, status, code):
         self.status, self.code = status, code
@@ -273,7 +289,7 @@ def create_app(db=None, token_hash=None, athlete=None):
             try:
                 repository = SyncRunRepository(database)
                 run_id = repository.start_sync_run(
-                    athlete or upload_athlete(),
+                    failure_athlete(database, athlete),
                     "apple_health",
                     trigger_type="direct_upload",
                 )

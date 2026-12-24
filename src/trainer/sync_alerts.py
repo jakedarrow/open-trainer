@@ -16,7 +16,11 @@ UTC = timezone.utc
 SOURCES = ("healthkit", "hevy")
 SERVER_FAILURE_ERRORS = ("import_failed", "service_unavailable", "schema_mismatch")
 HEALTHKIT_SERVER_FAILURE_MIN = 2
-HEALTHKIT_SERVER_CONFIRM = timedelta(minutes=15)
+# One upload retries within seconds, so a brief fault can log several failures.
+HEALTHKIT_SERVER_FAILURE_MINUTES = 5
+# Shorter than the worker's 15-minute interval, so the next check confirms even
+# when it starts a few seconds early.
+HEALTHKIT_SERVER_CONFIRM = timedelta(minutes=10)
 DEFAULT_CONFIRM = timedelta(hours=6)
 
 
@@ -49,6 +53,17 @@ def set_offline(state, until, now):
     return state
 
 
+def server_is_failing(row):
+    """Repeated server-side failures that outlast one upload's quick retries.
+
+    A schema mismatch never clears by itself, so it needs no elapsed time.
+    """
+    return row.get("server_failures", 0) >= HEALTHKIT_SERVER_FAILURE_MIN and bool(
+        row.get("schema_mismatch")
+        or (row.get("server_failure_minutes") or 0) >= HEALTHKIT_SERVER_FAILURE_MINUTES
+    )
+
+
 def observe(rows, state, now):
     """No workout/metric values participate; zero-new-row imports are successes."""
     result = {}
@@ -63,8 +78,7 @@ def observe(rows, state, now):
             continue
         age = (now - last).total_seconds() / 3600
         if source == "healthkit":
-            server_failures = row.get("server_failures", 0)
-            server_failing = server_failures >= HEALTHKIT_SERVER_FAILURE_MIN
+            server_failing = server_is_failing(row)
             stale = age >= 48 or server_failing
             cause = (
                 "import_failure"
@@ -354,11 +368,15 @@ class AlertStore:
     def evidence(self):
         with self.db.get_cursor() as c:
             c.execute(
-                """SELECT generated_at AS last_success FROM health_upload_receipt
-                         WHERE athlete_id=%s AND result->>'status'='completed' ORDER BY generated_at DESC LIMIT 1""",
+                """SELECT max(generated_at) AS last_success, max(completed_at) AS last_import
+                         FROM health_upload_receipt
+                         WHERE athlete_id=%s AND result->>'status'='completed'""",
                 (self.athlete,),
             )
             apple = dict(c.fetchone() or {})
+            # A retried batch keeps its generated_at, so failures are counted from
+            # when the last import landed, not from when that export was made.
+            last_import = apple.pop("last_import", None)
             if apple.get("last_success"):
                 apple["last_success"] = apple["last_success"].isoformat()
             c.execute(
@@ -367,16 +385,18 @@ class AlertStore:
                          FROM sync_run WHERE athlete_id=%s AND source='apple_health' AND trigger_type='direct_upload'
                          AND status='failed' AND finished_at > COALESCE(%s::timestamptz, '-infinity'::timestamptz)
                          ORDER BY finished_at DESC LIMIT 1""",
-                (self.athlete, apple.get("last_success")),
+                (self.athlete, last_import),
             )
             apple.update(c.fetchone() or {})
             c.execute(
-                """SELECT count(*) AS server_failures
+                """SELECT count(*) AS server_failures,
+                         EXTRACT(EPOCH FROM max(finished_at)-min(finished_at))/60 AS server_failure_minutes,
+                         COALESCE(bool_or(error_message='schema_mismatch'), false) AS schema_mismatch
                          FROM sync_run WHERE athlete_id=%s AND source='apple_health' AND trigger_type='direct_upload'
                          AND status='failed'
                          AND error_message IN ('import_failed','service_unavailable','schema_mismatch')
                          AND finished_at > COALESCE(%s::timestamptz, '-infinity'::timestamptz)""",
-                (self.athlete, apple.get("last_success")),
+                (self.athlete, last_import),
             )
             apple.update(c.fetchone() or {})
             c.execute(
