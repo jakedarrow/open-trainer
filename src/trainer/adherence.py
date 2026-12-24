@@ -11,15 +11,25 @@ Matching is descriptive; it does not judge compliance, readiness or safety.
 """
 
 from datetime import date, datetime, time, timedelta
+from itertools import pairwise
+import re
 from zoneinfo import ZoneInfo
 
 from trainer import exercise_library
 from trainer.trainer_core import instant
 from trainer import state_store
 
-VERSION = 1
+VERSION = 2  # 2: a lift matches the routine it names, even on another day
 KG_TO_LB = 2.2046226218
 TRACKED_KINDS = ("run", "lift")
+MOVED_DAYS = 7  # how far from its planned date a named routine can be done
+# "Thu Jan 10 • Upper": the date a published routine was planned for, and its name.
+DATED_TITLE = re.compile(
+    r"^\s*(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+"
+    r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})\s*•\s*(.+)$",
+    re.IGNORECASE,
+)
+MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 
 
 def lb(kg):
@@ -428,6 +438,171 @@ def _strip(item):
 
 
 # --------------------------------------------------------------------------
+# Which planned lift a workout was
+# --------------------------------------------------------------------------
+
+
+def _norm(text):
+    return " ".join(str(text or "").split()).casefold()
+
+
+def _dated_title(title):
+    """((month, day), name) from a published routine title, else (None, whole title)."""
+    found = DATED_TITLE.match(title or "")
+    if not found:
+        return None, _norm(title)
+    month = MONTHS.index(found.group(1).lower()) + 1
+    return (month, int(found.group(2))), _norm(found.group(3))
+
+
+def _summary(entry):
+    return (entry.get("event") or {}).get("summary")
+
+
+def _event_name(entry):
+    """'Upper' from the event title 'PT - Upper – Thu, Jan 10'."""
+    name = re.sub(r"^PT\s*-\s*", "", _summary(entry) or "")
+    return _norm(re.sub(r"\s+–\s+\w{3}, \w{3} \d{1,2}$", "", name))
+
+
+def _session_key(entry):
+    # A revision can reuse a session ID for a different routine, so go by date and name.
+    return entry["date"], _event_name(entry)
+
+
+def _lifts(program, day):
+    return [
+        d
+        for d in (program or {}).get("days", [])
+        if d.get("date") == str(day) and d.get("kind") == "lift"
+    ]
+
+
+def _stored_title(program, entry):
+    spec = program["routine_specs"].get(entry.get("session_id")) or {}
+    return _norm(spec.get("title"))
+
+
+def _names(program, entry, title):
+    """Whether a workout title names this planned lift, ignoring any date in the title."""
+    stored, (_, name) = _stored_title(program, entry), _dated_title(title)
+    return bool(name) and (_norm(title) == stored or name == _event_name(entry))
+
+
+def named_sessions(programs, workout, day):
+    """Planned lifts near `day` whose routine this workout names, nearest first.
+
+    Only plans approved before the workout started count. The routine title stored at
+    publication decides. For plans without one, the date in the workout's title does,
+    when that date had one lift or the names agree.
+    """
+    title = workout.get("notes")
+    if workout.get("kind") != "lift" or not title:
+        return []
+    began = instant(workout["start_time"])
+    known = [p for p in programs if p["approved_at"] <= began]
+    planned_on, _ = _dated_title(title)
+    exact, by_date = [], []
+    offsets = sorted(range(-MOVED_DAYS, MOVED_DAYS + 1), key=lambda n: (abs(n), n))
+    for date_ in (day + timedelta(days=n) for n in offsets):
+        covering = [p for p in known if p["start"] <= date_ <= p["end"]]
+        if not covering:
+            continue
+        program = max(covering, key=lambda p: p["approved_at"])
+        lifts = _lifts(program, date_)
+        for entry in lifts:
+            stored = _stored_title(program, entry)
+            if stored and stored == _norm(title):
+                exact.append((program, entry))
+            elif planned_on == (date_.month, date_.day) and (
+                _names(program, entry, title) or (not stored and len(lifts) == 1)
+            ):
+                by_date.append((program, entry))
+    return exact or by_date
+
+
+def lift_matches(programs, by_day, zone):
+    """Match each lift that names a planned routine to that session.
+
+    Returns ({workout ref: (program, entry)}, {session key: (day done, workout ref)}).
+    The plan for the workout's own day comes first, so opening an old copy of today's
+    routine still counts as today's session. Then come sessions planned for other days,
+    each going to the workout closest to its date.
+    """
+    matches, done, elsewhere = {}, {}, []
+    for day, sessions in by_day.items():
+        program, _ = effective_program(programs, day, zone)
+        for s in sorted(sessions, key=lambda s: instant(s["start_time"])):
+            named = named_sessions(programs, s, day)
+            # A plan revised after the workout may have renamed the session it was.
+            ids = {e["session_id"] for _, e in named if e["date"] == str(day)}
+            lifts = [
+                e
+                for e in (_lifts(program, day) if s.get("kind") == "lift" else [])
+                if _session_key(e) not in done
+            ]
+            today = next(
+                (e for e in lifts if _names(program, e, s.get("notes"))), None
+            ) or next((e for e in lifts if e["session_id"] in ids), None)
+            if today:
+                matches[s["evidence_ref"]] = program, today
+                done[_session_key(today)] = day, s["evidence_ref"]
+                continue
+            for order, (source, entry) in enumerate(named):
+                if entry["date"] != str(day):
+                    gap = abs((date.fromisoformat(entry["date"]) - day).days)
+                    elsewhere.append(
+                        (gap, instant(s["start_time"]), order, day, s, source, entry)
+                    )
+    for *_, day, s, source, entry in sorted(elsewhere, key=lambda x: x[:3]):
+        ref, key = s["evidence_ref"], _session_key(entry)
+        if ref not in matches and key not in done:
+            matches[ref] = source, entry
+            done[key] = day, ref
+    return matches, done
+
+
+def rescheduled_to(programs, program, original, zone):
+    """The date a revision moved this lift to, or None.
+
+    A revision approved on or after the lift's day that adds one with the same name later
+    that week, inside the dates the plan already covered, is a reschedule. Later moves are
+    followed, and the last date must still be in the plan. Two same-named lifts planned
+    together from the start are separate sessions.
+    """
+    planned, name = original["date"], _event_name(original)
+    if not name:
+        return None
+    first = date.fromisoformat(planned)
+    day_start = datetime.combine(first, time(), ZoneInfo(zone))
+    revisions = sorted(
+        (p for p in programs if p["program_id"] == program["program_id"]),
+        key=lambda p: p["approved_at"],
+    )
+
+    def dates(p):
+        return {
+            d["date"]
+            for d in p["days"]
+            if d.get("kind") == "lift" and _event_name(d) == name
+        }
+
+    current = planned
+    for old, new in pairwise(revisions):
+        if new["approved_at"] < day_start or current not in dates(old):
+            continue
+        for added in sorted(dates(new) - dates(old)):
+            on = date.fromisoformat(added)
+            if 0 < (on - first).days < 7 and on <= old["end"]:
+                current = added
+                break
+    if current == planned:
+        return None
+    final, _ = effective_program(programs, date.fromisoformat(current), zone)
+    return current if final and current in dates(final) else None
+
+
+# --------------------------------------------------------------------------
 # Per-day comparison
 # --------------------------------------------------------------------------
 
@@ -479,6 +654,28 @@ def compare_days(
         day = _local_day(s["start_time"], home_zone)
         day = _local_day(s["start_time"], zone_for(day))
         by_day.setdefault(day, []).append(s)
+    matches, done = lift_matches(programs, by_day, home_zone)
+
+    def matched(program, planned, actual, moved_from=None):
+        item = {
+            "status": "matched",
+            "planned": planned,
+            "actual": actual_summary(actual),
+            "duration": duration(planned, actual),
+        }
+        if moved_from:
+            item["moved_from"] = moved_from
+        if planned["kind"] == "lift":
+            began = instant(actual["start_time"])
+            # On its planned day, edits after the planned start already count as "after".
+            if planned["start_time"] and not moved_from:
+                began = min(began, instant(planned["start_time"]))
+            prescription = lift_prescription(
+                program, planned["session_id"], began, routines
+            )
+            item["lift"] = compare_lift(prescription, actual, library, index)
+        return item
+
     result = []
     day = first_day
     while day <= today:
@@ -486,11 +683,26 @@ def compare_days(
         entries = [
             d for d in (program or {}).get("days", []) if d.get("date") == str(day)
         ]
-        tracked = [
-            planned_session(program, d)
-            for d in entries
-            if d.get("kind") in TRACKED_KINDS
-        ]
+        tracked, moved = [], []
+        for d in entries:
+            if d.get("kind") not in TRACKED_KINDS:
+                continue
+            done_on, ref = (
+                done.get(_session_key(d), (None, None))
+                if d["kind"] == "lift"
+                else (None, None)
+            )
+            if done_on is None:
+                tracked.append((d, planned_session(program, d)))
+            elif done_on != day:
+                moved.append(
+                    {
+                        "session_id": d.get("session_id"),
+                        "title": _summary(d),
+                        "done_on": str(done_on),
+                        "ref": ref,
+                    }
+                )
         actual = sorted(by_day.get(day, []), key=lambda s: instant(s["start_time"]))
         row = {
             "date": str(day),
@@ -512,13 +724,23 @@ def compare_days(
                 if d.get("kind") not in TRACKED_KINDS
             ],
             "sessions": [],
+            "moved_sessions": moved,
             "other_activity": [],
         }
-        pool = [s for s in actual if s.get("kind") in TRACKED_KINDS]
+        pool = []
+        for s in actual:
+            if s["evidence_ref"] in matches:
+                source, entry = matches[s["evidence_ref"]]
+                planned_on = entry["date"] if entry["date"] != str(day) else None
+                row["sessions"].append(
+                    matched(source, planned_session(source, entry), s, planned_on)
+                )
+            elif s.get("kind") in TRACKED_KINDS:
+                pool.append(s)
         row["other_activity"] = [
             actual_summary(s) for s in actual if s.get("kind") not in TRACKED_KINDS
         ]
-        for p in tracked:
+        for entry, p in tracked:
             candidates = [s for s in pool if s["kind"] == p["kind"]]
             anchor = instant(p["start_time"]) if p["start_time"] else None
             best = (
@@ -542,6 +764,20 @@ def compare_days(
                     )
                 )
                 pending = end > now
+                later = (
+                    rescheduled_to(programs, program, entry, home_zone)
+                    if p["kind"] == "lift" and not pending
+                    else None
+                )
+                if later:
+                    moved.append(
+                        {
+                            "session_id": p["session_id"],
+                            "title": p["title"],
+                            "rescheduled_to": later,
+                        }
+                    )
+                    continue
                 row["sessions"].append(
                     {
                         "status": "pending" if pending else "unknown",
@@ -553,19 +789,7 @@ def compare_days(
                 )
                 continue
             pool.remove(best)
-            item = {
-                "status": "matched",
-                "planned": p,
-                "actual": actual_summary(best),
-                "duration": duration(p, best),
-            }
-            if p["kind"] == "lift":
-                began = instant(best["start_time"])
-                prescription = lift_prescription(
-                    program, p["session_id"], min(began, anchor or began), routines
-                )
-                item["lift"] = compare_lift(prescription, best, library, index)
-            row["sessions"].append(item)
+            row["sessions"].append(matched(program, p, best))
         for s in pool:
             item = {"status": "unplanned", "actual": actual_summary(s)}
             if s["kind"] == "lift":
@@ -581,21 +805,21 @@ def compare_days(
     return result
 
 
-def needed_routine_ids(programs, first_day, today, home_zone):
-    ids = set()
-    day = first_day
-    while day <= today:
-        program, _ = effective_program(programs, day, home_zone)
-        for d in (program or {}).get("days", []):
-            if d.get("date") == str(day) and d.get("kind") == "lift":
-                sid = d.get("session_id")
-                if (
-                    sid in program["routine_ids"]
-                    and sid not in program["routine_specs"]
-                ):
-                    ids.add(program["routine_ids"][sid])
-        day += timedelta(days=1)
-    return sorted(ids)
+def needed_routine_ids(programs, first_day, today):
+    """Routines to read back: any approved lift a workout in the window could match."""
+    first = str(first_day - timedelta(days=MOVED_DAYS))
+    last = str(today + timedelta(days=MOVED_DAYS))
+    return sorted(
+        {
+            p["routine_ids"][d["session_id"]]
+            for p in programs
+            for d in p["days"]
+            if first <= d["date"] <= last
+            and d.get("kind") == "lift"
+            and d.get("session_id") in p["routine_ids"]
+            and d["session_id"] not in p["routine_specs"]
+        }
+    )
 
 
 def fetch_hevy_routines(ids):
@@ -649,6 +873,15 @@ def adherence_summary(days):
                         "session_id": s["planned"]["session_id"],
                     }
                 )
+            if s.get("moved_from"):
+                flags.append(
+                    {
+                        "date": d["date"],
+                        "flag": "done_on_another_day",
+                        "planned_date": s["moved_from"],
+                        "session_id": s["planned"]["session_id"],
+                    }
+                )
             lift = s.get("lift") or {}
             summary = lift.get("summary") or {}
             for sub in summary.get("substitutions", []):
@@ -684,6 +917,7 @@ def adherence_summary(days):
 
 ADHERENCE_LIMITATIONS = [
     "A scheduled session with no synced workout is unknown, not skipped.",
+    "A lift that names a planned routine matches it up to 7 days either side; other workouts match by date.",
     "The approval in force on a date is the latest one approved before that local day ended.",
     "Lift prescriptions come only from structured Hevy routine data; Calendar prose is never parsed.",
     "A Hevy routine edited after the session may hold the values performed, so its loads are not compared.",
@@ -838,10 +1072,12 @@ def run(
     if resource == "progression":
         start_day = start.date() - timedelta(days=start.date().weekday())
         start = datetime.combine(start_day, time(), ZoneInfo(zone))
+    # A session planned at the start of the window may have been done days earlier.
+    since = start - timedelta(days=MOVED_DAYS) if resource == "adherence" else start
     c.execute(
         f"""SELECT {WORKOUT_COLUMNS} FROM workout WHERE athlete_id=%s
         AND start_time>=%s AND end_time<=%s ORDER BY start_time DESC LIMIT 1001""",
-        (athlete, start, now),
+        (athlete, since, now),
     )
     rows = [dict(x) for x in c.fetchall()]
     truncated = len(rows) > 1000
@@ -884,7 +1120,7 @@ def run(
     first_day = start.date()
     routines = None
     if external:
-        wanted = needed_routine_ids(programs, first_day, today, zone)
+        wanted = needed_routine_ids(programs, first_day, today)
         routines = (fetch_routines or fetch_hevy_routines)(wanted) if wanted else {}
     days = compare_days(programs, sessions, first_day, today, now, zone, routines)
     used = sorted({d["approval_id"] for d in days if d["approval_id"]})
