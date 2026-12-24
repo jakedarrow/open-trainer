@@ -103,12 +103,13 @@ The same check-in job can send one evening reminder per local day asking the
 athlete to post their day's food in a dedicated `#nutrition` channel. It only
 reminds; food parsing runs separately. Code: `src/trainer/food_log_reminder.py`.
 
-- One message per local day: "Evening food log: reply here with what you ate
-  today, at the detail of a normal summary (meals, rough amounts, protein
-  source)." Mentions the athlete.
+- One message per local day: "Evening food log: drop what you ate today. Rough
+  meat/protein weights (or fraction of a pack), milk or protein brand, and
+  bread/tortilla size help most." Mentions the athlete.
 - Sent inside a configurable window (default `20:45`–`21:45`) in the published
   location's time zone; skipped if the athlete has already posted in
-  `#nutrition` since local midnight.
+  `#nutrition` since local noon. Morning posts don't count: they are usually
+  yesterday's food or a weigh-in.
 - Quiet hours (`22:00`–`08:00`) apply with no exception, so the window must end
   by `22:00`.
 - Delivery uses the same durable outbox contract (`reminder:YYYY-MM-DD`, state

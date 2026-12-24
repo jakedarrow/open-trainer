@@ -173,10 +173,22 @@ class ReminderTests(unittest.TestCase):
     def test_skipped_when_athlete_already_posted_today(self):
         store = MemoryStore()
         api = FakeAPI(store)
-        api.athlete("eggs and toast", at(9))
+        api.athlete("eggs, toast and a big lunch", at(12))
         result = run(store, api, at(20, 50))
         self.assertTrue(result["skipped_already_posted"])
         self.assertEqual(api.sent, [])
+
+    def test_morning_post_does_not_cancel_the_evening_reminder(self):
+        # A morning message is usually yesterday's food or a weigh-in.
+        store = MemoryStore()
+        api = FakeAPI(store)
+        api.athlete("yesterday was soup and a sandwich", at(8))
+        api.athlete("182.4 lb", at(11, 59))
+        result = run(store, api, at(20, 45))
+        self.assertFalse(result["skipped_already_posted"])
+        self.assertEqual(len(api.sent), 1)
+        run(store, api, at(21, 0))
+        self.assertEqual(len(api.sent), 1)
 
     def test_yesterdays_post_and_bot_messages_do_not_count(self):
         store = MemoryStore()
