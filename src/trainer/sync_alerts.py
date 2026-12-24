@@ -16,26 +16,39 @@ UTC = timezone.utc
 SOURCES = ("healthkit", "hevy")
 SERVER_FAILURE_ERRORS = ("import_failed", "service_unavailable", "schema_mismatch")
 HEALTHKIT_SERVER_FAILURE_MIN = 2
-HEALTHKIT_SERVER_CONFIRM = timedelta(minutes=15)
-DEFAULT_HEALTHKIT_STALE_HOURS = 18
-DEFAULT_HEALTHKIT_CONFIRM_HOURS = 2
-DEFAULT_CONFIRM = timedelta(hours=6)
+HEALTHKIT_CONFIRM = timedelta(minutes=15)
+DEFAULT_HEALTHKIT_WAKING_HOURS = 8
+HEVY_CONFIRM = timedelta(hours=6)
+QUIET_START, QUIET_END = 22, 8
 
 
-def healthkit_thresholds():
-    """Return (stale_hours, confirm_hours) from settings, with safe defaults."""
-    stale = DEFAULT_HEALTHKIT_STALE_HOURS
-    confirm = DEFAULT_HEALTHKIT_CONFIRM_HOURS
+def healthkit_waking_hours():
+    """Waking hours without a fresh export before HealthKit counts as stale."""
     try:
-        configured_stale = settings.get("health", "stale_alert_hours")
-        configured_confirm = settings.get("health", "stale_confirm_hours")
+        configured = settings.get("health", "stale_waking_hours")
     except settings.SettingsError:
-        return stale, confirm
-    if isinstance(configured_stale, int) and configured_stale >= 1:
-        stale = configured_stale
-    if isinstance(configured_confirm, int) and configured_confirm >= 1:
-        confirm = configured_confirm
-    return stale, confirm
+        return DEFAULT_HEALTHKIT_WAKING_HOURS
+    if isinstance(configured, int) and configured >= 1:
+        return configured
+    return DEFAULT_HEALTHKIT_WAKING_HOURS
+
+
+def waking_hours(start, end, zone, quiet_start=QUIET_START, quiet_end=QUIET_END):
+    """Hours between two instants that fall outside quiet hours in zone.
+
+    A locked phone rarely uploads overnight, so counting only waking hours allows
+    a short limit that a normal night never reaches.
+    """
+    tz = ZoneInfo(zone)
+    day = start.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+    total = timedelta()
+    while day <= end:
+        # Wall-clock arithmetic in tz, compared in UTC so DST days stay correct.
+        opens = max((day + timedelta(hours=quiet_end)).astimezone(UTC), start)
+        closes = min((day + timedelta(hours=quiet_start)).astimezone(UTC), end)
+        total += max(closes - opens, timedelta())
+        day += timedelta(days=1)
+    return total.total_seconds() / 3600
 
 
 def new_state(now, channel, user):
@@ -67,12 +80,27 @@ def set_offline(state, until, now):
     return state
 
 
+def still_missing(incident, stamp):
+    """True when an alert went out and no newer export has arrived since.
+
+    Only a newer export resolves a sent alert: a snooze, a time-zone change or new
+    quiet hours can lower the waking-hours count without any data arriving.
+    """
+    if not incident or incident["delivery"] == "pending":
+        return False
+    alerted = incident.get("last_success")
+    return not stamp or bool(alerted and instant(stamp) <= instant(alerted))
+
+
 def observe(
     rows,
     state,
     now,
     *,
-    healthkit_stale_hours=DEFAULT_HEALTHKIT_STALE_HOURS,
+    zone="America/Los_Angeles",
+    quiet_start=QUIET_START,
+    quiet_end=QUIET_END,
+    healthkit_limit=DEFAULT_HEALTHKIT_WAKING_HOURS,
 ):
     """No workout/metric values participate; zero-new-row imports are successes."""
     result = {}
@@ -89,35 +117,34 @@ def observe(
         if source == "healthkit":
             server_failures = row.get("server_failures", 0)
             server_failing = server_failures >= HEALTHKIT_SERVER_FAILURE_MIN
-            stale = age >= healthkit_stale_hours or server_failing
+            # Planned offline time never counts toward the limit.
+            offline = state.get("offline_until")
+            since = max(last, instant(offline)) if offline else last
+            awake = waking_hours(since, now, zone, quiet_start, quiet_end)
+            stale = (
+                awake >= healthkit_limit
+                or server_failing
+                or still_missing(state["incidents"].get(source), stamp)
+            )
             cause = (
                 "import_failure"
                 if server_failing
                 else (row.get("failure_kind") or "upload_missing")
             )
-            fast_confirm = server_failing
         else:
             stale = age >= 24 and row.get("failures", 0) >= 2
             cause = "server_sync"
-            fast_confirm = False
         # Absent Hevy attempts are not proof of a source failure or a missed workout.
         unknown = source == "hevy" and age >= 24 and row.get("failures", 0) < 2
         result[source] = dict(
             health="unknown" if unknown else "stale" if stale else "healthy",
             cause=cause,
             last_success=stamp,
-            fast_confirm=fast_confirm,
         )
     return result
 
 
-def evaluate(
-    state,
-    observations,
-    now,
-    *,
-    healthkit_confirm_hours=DEFAULT_HEALTHKIT_CONFIRM_HOURS,
-):
+def evaluate(state, observations, now):
     state = copy.deepcopy(state)
     offline = state.get("offline_until") and now < instant(state["offline_until"])
     for source in SOURCES:
@@ -191,14 +218,7 @@ def evaluate(
             incident["delivery"] == "sent"
             and incident.get("message_state") == "recovered"
         )
-        if source == "healthkit":
-            confirm_window = (
-                HEALTHKIT_SERVER_CONFIRM
-                if o.get("fast_confirm")
-                else timedelta(hours=healthkit_confirm_hours)
-            )
-        else:
-            confirm_window = DEFAULT_CONFIRM
+        confirm_window = HEALTHKIT_CONFIRM if source == "healthkit" else HEVY_CONFIRM
         if now - instant(incident["first_seen"]) >= confirm_window:
             incident["confirmed"] = True
     state["last_checked_at"] = now.isoformat()
@@ -305,7 +325,7 @@ class AlertAPI:
         )
 
 
-def deliver(state, api, save, now, zone, quiet_start=22, quiet_end=8):
+def deliver(state, api, save, now, zone, quiet_start=QUIET_START, quiet_end=QUIET_END):
     hour = now.astimezone(ZoneInfo(zone)).hour
     quiet = hour >= quiet_start or hour < quiet_end
     offline = state.get("offline_until") and now < instant(state["offline_until"])
@@ -439,20 +459,20 @@ def tick(store, api, now=None, dry_run=False):
         return dict(status="disabled")
     if state["channel_id"] != api.channel or state["user_id"] != api.user:
         raise ValueError("discord_scope_mismatch")
-    stale_hours, confirm_hours = healthkit_thresholds()
+    zone = zone_at(approved(root), now)
+    prefs = root.get("post_workout_review_v1", {})
+    quiet_start = prefs.get("quiet_start", QUIET_START)
+    quiet_end = prefs.get("quiet_end", QUIET_END)
     observations = observe(
         store.evidence(),
         state,
         now,
-        healthkit_stale_hours=stale_hours,
+        zone=zone,
+        quiet_start=quiet_start,
+        quiet_end=quiet_end,
+        healthkit_limit=healthkit_waking_hours(),
     )
-    next_state = evaluate(
-        state,
-        observations,
-        now,
-        healthkit_confirm_hours=confirm_hours,
-    )
-    zone = zone_at(approved(root), now)
+    next_state = evaluate(state, observations, now)
     if dry_run:
         return dict(
             status="dry_run", observations=observations, state=next_state, zone=zone
@@ -462,15 +482,14 @@ def tick(store, api, now=None, dry_run=False):
         return dict(status="completed", sent=0, recovery_edits=0, uncertain=0)
     client = AlertAPI(api)
     client.check()
-    prefs = root.get("post_workout_review_v1", {})
     result = deliver(
         next_state,
         client,
         store.save,
         now,
         zone,
-        prefs.get("quiet_start", 22),
-        prefs.get("quiet_end", 8),
+        quiet_start,
+        quiet_end,
     )
     return dict(
         status="attention_required" if result["uncertain"] else "completed", **result
