@@ -2,7 +2,7 @@
 
 All notable changes to Open Trainer are documented here.
 
-## Unreleased
+## v0.1.3 — Lifts matched by routine, clearer weights
 
 - `trainer query adherence` matches a lift to the routine it names, so swapped,
   early or late sessions are compared with the right prescription and no longer
@@ -11,6 +11,7 @@ All notable changes to Open Trainer are documented here.
 - Progression rules: every main lift's Hevy note gives a reason, a way up and a
   ceiling; a lighter weight says what earns it back; a prescription the athlete has
   gone past twice is changed, not repeated.
+- No database migrations.
 
 ## v0.1.2 — Food-log reminder fix
 

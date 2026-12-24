@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "trainer"
-version = "0.1.2"
+version = "0.1.3"
 description = "A personal trainer that reads your Apple Health and Hevy data"
 requires-python = ">=3.12,<3.14"
 dependencies = [
