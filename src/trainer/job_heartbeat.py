@@ -124,6 +124,8 @@ def taken_over(rows):
     job don't count, so setting up the Pi never looks like a takeover. A job the
     Pi has never run is GitHub's as before, not a takeover. A GitHub run while the
     Pi was within its window (a failed skip check, a lock race) isn't one either.
+    When the Pi actually ran on schedule (just failed) and GitHub's fallback run
+    also failed, it's a shared upstream failure rather than a Pi takeover.
     """
     by = {(r["job"], r["runner"]): r for r in rows}
     jobs = []
@@ -134,6 +136,12 @@ def taken_over(rows):
         if gh["last_run"] > (pi["last_success"] or pi["first_run"]) and not pi_recent(
             pi["last_success"], gh["last_run"], job
         ):
+            pi_ran_on_time = pi_recent(pi["last_run"], gh["last_run"], job)
+            gh_succeeded = (
+                gh["last_success"] is not None and gh["last_success"] >= gh["last_run"]
+            )
+            if pi_ran_on_time and not gh_succeeded:
+                continue
             jobs.append(job)
     return jobs
 

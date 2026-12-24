@@ -87,32 +87,38 @@ class TestCloudIngestion(unittest.TestCase):
                 with self.assertRaises(ExportError):
                     validate_exports(self.root, self.now)
 
-    def test_partial_failure_still_attempts_hevy_and_hides_private_errors(self):
+    def test_hevy_failure_fails_job_and_hides_private_errors(self):
         service = MagicMock()
         service.sync_hevy.return_value = {
-            "status": "completed",
-            "rows_new": 3,
+            "status": "failed",
+            "rows_new": 0,
             "cursor": "private-id",
+            "error": "secret-token",
         }
         cursor = service.db.get_cursor.return_value.__enter__.return_value
-        cursor.fetchone.return_value = {"latest": None}
+        cursor.fetchone.return_value = {"latest": datetime.now(timezone.utc)}
         result = run_ingestion(service, athlete="alex")
         self.assertEqual(result["status"], "failed")
         service.sync_hevy.assert_called_once()
         self.assertNotIn("private-id", json.dumps(result))
+        self.assertNotIn("secret-token", json.dumps(result))
 
-    def test_direct_transport_is_default_and_checks_receipt_freshness(self):
+    def test_direct_transport_reports_stale_phone_uploads_without_failing_runner(self):
         service = MagicMock()
-        service.sync_hevy.return_value = {"status": "completed"}
+        service.sync_hevy.return_value = {"status": "completed", "rows_new": 3}
         cursor = service.db.get_cursor.return_value.__enter__.return_value
-        for latest, expected in (
+        for latest, expected_apple in (
             (datetime.now(timezone.utc), "completed"),
-            (datetime.now(timezone.utc) - timedelta(days=3), "failed"),
-            (None, "failed"),
+            (datetime.now(timezone.utc) - timedelta(days=3), "stale"),
+            (None, "stale"),
         ):
             cursor.fetchone.return_value = {"latest": latest}
             result = run_ingestion(service, athlete="alex")
-            self.assertEqual(result["status"], expected)
+            self.assertEqual(
+                result["sources"]["apple_health"]["status"], expected_apple
+            )
+            # Runner completed Hevy cleanly; HealthKit freshness alerts belong to sync_alerts.
+            self.assertEqual(result["status"], "completed")
 
     def test_unsupported_transport_raises_export_error(self):
         service = MagicMock()

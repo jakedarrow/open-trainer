@@ -321,7 +321,22 @@ class Failover(unittest.TestCase):
             row("ingestion", "github", hours(400), hours(20), hours(20)),
         ]
         self.assertEqual(hb.taken_over(rows), [])
+        # When GitHub succeeds after the Pi ran and failed, it's a real takeover.
         rows[1]["last_run"] = hours(0)
+        rows[1]["last_success"] = hours(0)
+        self.assertEqual(hb.taken_over(rows), ["ingestion"])
+
+    def test_both_pi_and_github_failing_when_pi_ran_on_schedule_is_not_a_takeover(self):
+        # Pi ran ingestion on schedule (1h ago) and failed; GitHub also ran and failed.
+        rows = [
+            row("ingestion", "pi", hours(48), hours(1), hours(20)),
+            row("ingestion", "github", hours(400), hours(0), hours(50)),
+        ]
+        self.assertEqual(hb.taken_over(rows), [])
+
+        # If the Pi actually missed its slot (last_run is stale), GitHub running is a takeover
+        # even if GitHub's run did not succeed.
+        rows[0]["last_run"] = hours(20)
         self.assertEqual(hb.taken_over(rows), ["ingestion"])
 
     def test_github_run_while_the_pi_was_on_time_is_not_a_takeover(self):

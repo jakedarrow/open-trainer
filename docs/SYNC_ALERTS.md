@@ -86,12 +86,17 @@ from the source-sync incidents above and has its own state, `pi_fallback_v1` in
   job and the Pi was already outside that job's window (the same one the skip
   check uses) when that GitHub run started. So a GitHub run that happened only
   because the skip check failed, or that won the job's lock while the Pi was on
-  time, never alerts. GitHub runs from before the Pi first ran a job don't count,
-  and a job the Pi has never run isn't a takeover. The athlete gets one message, with a mention, when
-  GitHub takes over ("The Pi missed its runs (...); GitHub took over."), and one
-  without a mention when the Pi has every job back. If another job is taken over
-  while the takeover message is still waiting, the message names it too. Nothing is sent before the Pi
-  has run at all, and nothing on every run.
+  time, never alerts. Likewise, stale direct-push Apple Health uploads are
+  reported as `stale` by `trainer ingest` without failing the runner's
+  heartbeat (since `sync_alerts_v1` owns HealthKit freshness alerts), and when
+  the Pi ran on schedule and failed a job that GitHub also failed, it is treated
+  as a shared upstream error rather than a Pi takeover. GitHub runs from before
+  the Pi first ran a job don't count, and a job the Pi has never run isn't a
+  takeover. The athlete gets one message, with a mention, when GitHub takes
+  over ("The Pi missed its runs (...); GitHub took over."), and one without a
+  mention when the Pi has every job back. If another job is taken over while the
+  takeover message is still waiting, the message names it too. Nothing is sent
+  before the Pi has run at all, and nothing on every run.
 - Messages wait for the end of review quiet hours. If the change undoes itself
   before its message went out, neither message is sent. The send claim is saved
   before the POST, with a Discord nonce; only a definite 429 is retried, so an
