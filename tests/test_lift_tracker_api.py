@@ -439,7 +439,10 @@ class LiftTrackerAPITests(unittest.TestCase):
         body = json.dumps(workout_payload).encode()
 
         with (
-            patch("trainer.mobile_api.StateStore", lambda d, a: FakeStateStore(state)),
+            patch(
+                "trainer.mobile_api.StateStore",
+                lambda d, a, **kw: FakeStateStore(state),
+            ),
             patch("trainer.state_store.active_concerns", return_value=[]),
             patch("trainer.settings.get", return_value=None),
         ):
@@ -528,7 +531,10 @@ class LiftTrackerAPITests(unittest.TestCase):
         ).encode()
 
         with (
-            patch("trainer.mobile_api.StateStore", lambda d, a: FakeStateStore(state)),
+            patch(
+                "trainer.mobile_api.StateStore",
+                lambda d, a, **kw: FakeStateStore(state),
+            ),
             patch("trainer.state_store.active_concerns", return_value=concerns),
             patch("trainer.settings.get", return_value=None),
         ):
@@ -896,7 +902,8 @@ class LiftTrackerAPITests(unittest.TestCase):
 
             # Free-text dictated daily diet blurb (idempotent, appears in today's blurbs)
             with patch(
-                "trainer.mobile_api.StateStore", lambda d, a: FakeStateStore(state)
+                "trainer.mobile_api.StateStore",
+                lambda d, a, **kw: FakeStateStore(state),
             ):
                 b1 = mobile_api.record_food_log(
                     LiftFakeDB(state),

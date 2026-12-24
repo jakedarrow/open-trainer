@@ -342,7 +342,10 @@ class MobileAPITests(unittest.TestCase):
         db = FakeDB(state)
 
         with (
-            patch("trainer.mobile_api.StateStore", lambda d, a: FakeStateStore(state)),
+            patch(
+                "trainer.mobile_api.StateStore",
+                lambda d, a, **kw: FakeStateStore(state),
+            ),
             patch("trainer.state_store.active_concerns", return_value=[]),
             patch("trainer.settings.get", return_value=None),
         ):
@@ -397,7 +400,10 @@ class MobileAPITests(unittest.TestCase):
             }
         ).encode()
         with (
-            patch("trainer.mobile_api.StateStore", lambda d, a: FakeStateStore(state)),
+            patch(
+                "trainer.mobile_api.StateStore",
+                lambda d, a, **kw: FakeStateStore(state),
+            ),
             patch("trainer.settings.get", return_value=None),
         ):
             res1 = mobile_api.record_bodyweight(db, "alex", body, now=NOW)
