@@ -12,9 +12,11 @@ import json
 from zoneinfo import ZoneInfo
 
 from trainer import (
+    benchmarks,
     bodyweight,
     coaching_publication,
     exercise_library,
+    food_log_reminder,
     nutrition,
     post_workout_review,
     running_workout_delivery,
@@ -26,6 +28,7 @@ from trainer.db import (
     SourceConnectionRepository,
     WorkoutRepository,
 )
+from trainer.discord_checkins import APP_SCOPE
 from trainer.exercise_selection import constraint_hits
 from trainer.state_store import StateStore
 from trainer.trainer_core import (
@@ -40,6 +43,9 @@ from trainer.trainer_core import (
 UTC = timezone.utc
 MAX_CHECKIN_BODY = 64 * 1024
 MAX_BODYWEIGHT_BODY = 16 * 1024
+MAX_PROFILE_BODY = 4 * 1024
+PROFILE_SEXES = ("male", "female")
+BIRTHDAY_FIELDS = ("birth_year", "birth_month", "birth_day")
 MAX_LIFT_WORKOUT_BODY = 256 * 1024
 MAX_LIFT_SETS = 200
 MAX_NOTES_CHARS = 4000
@@ -116,6 +122,7 @@ def read_status(db, athlete):
             "nutrition": True,
             "runs_history": True,
             "metrics": True,
+            "profile": True,
         },
     }
 
@@ -471,7 +478,7 @@ def _ensure_review_state(root, now):
         existing.setdefault("enabled_at", (now - timedelta(days=2)).isoformat())
         return existing
     return post_workout_review.new_state(
-        now - timedelta(days=2), user_id="app", channel_id="app", cursor="0"
+        now - timedelta(days=2), user_id=APP_SCOPE, channel_id=APP_SCOPE, cursor="0"
     )
 
 
@@ -512,7 +519,8 @@ def _sync_review_sessions(db, athlete, now):
 
     library = exercise_library.load() if concerns else {}
 
-    with store.locked() as (root, replace):
+    with store.locked() as tx:
+        root = tx.state
         approval = approved(root)
         state = _ensure_review_state(root, now)
         before = json.dumps(state, sort_keys=True, default=str)
@@ -532,7 +540,7 @@ def _sync_review_sessions(db, athlete, now):
         after = json.dumps(state, sort_keys=True, default=str)
         if after != before or post_workout_review.STATE_KEY not in root:
             root[post_workout_review.STATE_KEY] = state
-            replace(root)
+            tx.replace(root)
         bw_state = root.get(bodyweight.KEY) or {}
         return athlete_row, state, bw_state, library
 
@@ -686,6 +694,72 @@ def _parse_json_body(body):
     return parsed
 
 
+def _birthday_part(data, key, low, high):
+    value = data.get(key)
+    if value is None:
+        return None
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int)
+        or not low <= value <= high
+    ):
+        raise MobileAPIError(422, "invalid_birthday")
+    return value
+
+
+def update_profile(db, athlete, body, now=None):
+    """Save the optional birthday and sex; they only unlock benchmark percentiles."""
+    now = now or datetime.now(UTC)
+    data = _parse_json_body(body)
+    updates = {}
+    if any(key in data for key in BIRTHDAY_FIELDS):
+        if "birth_year" not in data:
+            raise MobileAPIError(422, "invalid_birthday")
+        year = _birthday_part(data, "birth_year", 1, 9999)
+        month = _birthday_part(data, "birth_month", 1, 12)
+        day = _birthday_part(data, "birth_day", 1, 31)
+        if (month is not None and year is None) or (day is not None and month is None):
+            raise MobileAPIError(422, "invalid_birthday")
+        if year is None:
+            updates["dob"] = None
+        else:
+            # athlete.dob is a full DATE. A year alone is stored as July 1 and a month
+            # and year as the 15th, so the age derived from the stand-in day is never
+            # more than about six months off. The stored day is never echoed back.
+            try:
+                dob = date(year, month or 7, day or (15 if month else 1))
+            except ValueError:
+                raise MobileAPIError(422, "invalid_birthday") from None
+            if benchmarks.age_from_dob(dob, as_of=now) is None:
+                raise MobileAPIError(422, "invalid_birthday")
+            updates["dob"] = dob
+    if "sex" in data:
+        if data["sex"] is not None and data["sex"] not in PROFILE_SEXES:
+            raise MobileAPIError(422, "invalid_sex")
+        updates["sex"] = data["sex"]
+
+    with db.get_cursor() as cur:
+        if updates:
+            assignments = ", ".join(f"{column}=%s" for column in updates)
+            cur.execute(
+                f"""UPDATE athlete SET {assignments}, updated_at=NOW()
+                WHERE athlete_id=%s RETURNING dob, sex""",
+                (*updates.values(), athlete),
+            )
+        else:
+            cur.execute("SELECT dob, sex FROM athlete WHERE athlete_id=%s", (athlete,))
+        row = cur.fetchone()
+    if not row:
+        raise MobileAPIError(503, "athlete_unavailable")
+    sex = {"M": "male", "F": "female"}.get(benchmarks.normalize_sex(row.get("sex")))
+    return {
+        "version": 1,
+        "status": "saved",
+        "age": benchmarks.age_from_dob(row.get("dob"), as_of=now),
+        "sex": sex,
+    }
+
+
 def _validate_client_id(raw):
     if (
         not isinstance(raw, str)
@@ -758,7 +832,8 @@ def record_checkin_reply(db, athlete, body, now=None):
 
     reply_key = f"app:{client_id}"
     store = StateStore(db, athlete)
-    with store.locked() as (root, replace):
+    with store.locked() as tx:
+        root = tx.state
         state = root.get(post_workout_review.STATE_KEY)
         if not isinstance(state, dict) or sid not in (state.get("sessions") or {}):
             raise MobileAPIError(404, "checkin_session_not_found")
@@ -820,7 +895,7 @@ def record_checkin_reply(db, athlete, body, now=None):
 
         state["processed_replies"][reply_key] = sid
         root[post_workout_review.STATE_KEY] = state
-        replace(root)
+        tx.replace(root)
         review_status = session["review_status"]
 
     return {
@@ -887,10 +962,13 @@ def record_bodyweight(db, athlete, body, now=None):
 
     message_id = f"app:{client_id}"
     store = StateStore(db, athlete)
-    with store.locked() as (root, replace):
+    with store.locked() as tx:
+        root = tx.state
         bw = root.get(bodyweight.KEY)
         if not isinstance(bw, dict) or "entries" not in bw:
-            bw = bodyweight.new_state(now, channel_id="app", user_id="app", cursor="0")
+            bw = bodyweight.new_state(
+                now, channel_id=APP_SCOPE, user_id=APP_SCOPE, cursor="0"
+            )
         bw.setdefault("entries", {})
         bw.setdefault("outbox", {})
 
@@ -933,7 +1011,7 @@ def record_bodyweight(db, athlete, body, now=None):
             queued["answered_in_app"] = message_id
 
         root[bodyweight.KEY] = bw
-        replace(root)
+        tx.replace(root)
 
     return {
         "status": "recorded",
@@ -964,13 +1042,24 @@ def read_exercises(db, athlete):
         zone = ZoneInfo(_athlete_zone(athlete_row))
         concerns = state_store.active_concerns(cur, athlete)
         cur.execute(
-            """SELECT source, workout_external_id, exercise_id, exercise_title,
-                      weight_kg, reps, rpe, set_type, set_order, performed_at
-               FROM lift_set
-               WHERE athlete_id=%s AND source=ANY(%s)
-               ORDER BY performed_at DESC, set_order ASC
-               LIMIT 4000""",
-            (athlete, list(LIFT_SOURCES)),
+            """WITH latest AS (
+                   SELECT DISTINCT ON (exercise_id, exercise_title)
+                          exercise_id, exercise_title, source, workout_external_id
+                   FROM lift_set
+                   WHERE athlete_id=%s AND source=ANY(%s)
+                   ORDER BY exercise_id, exercise_title, performed_at DESC
+               )
+               SELECT s.source, s.workout_external_id, s.exercise_id, s.exercise_title,
+                      s.weight_kg, s.reps, s.rpe, s.set_type, s.set_order, s.performed_at
+               FROM lift_set s
+               JOIN latest l
+                 ON l.source=s.source
+                AND l.workout_external_id=s.workout_external_id
+                AND l.exercise_id IS NOT DISTINCT FROM s.exercise_id
+                AND l.exercise_title IS NOT DISTINCT FROM s.exercise_title
+               WHERE s.athlete_id=%s
+               ORDER BY s.performed_at DESC, s.set_order ASC""",
+            (athlete, list(LIFT_SOURCES), athlete),
         )
         set_rows = [dict(r) for r in cur.fetchall()]
 
@@ -1370,7 +1459,8 @@ def _record_lift_workout_in_tx(bound_db, athlete, parsed, now):
     checkin_recorded = False
 
     store = StateStore(bound_db, athlete)
-    with store.locked() as (root, replace):
+    with store.locked() as tx:
+        root = tx.state
         approval = approved(root)
         state = _ensure_review_state(root, now)
         post_workout_review.discover(state, [workout_row], approval, now)
@@ -1459,7 +1549,7 @@ def _record_lift_workout_in_tx(bound_db, athlete, parsed, now):
                     checkin_recorded = True
 
         root[post_workout_review.STATE_KEY] = state
-        replace(root)
+        tx.replace(root)
 
     return {
         "status": "recorded",
@@ -1503,6 +1593,25 @@ def read_lifts_history(db, athlete, limit=20, exercise_id=None):
 
         if ex_filter:
             cur.execute(
+                """SELECT DISTINCT exercise_id, exercise_title FROM lift_set
+                   WHERE athlete_id=%s AND source=ANY(%s)""",
+                (athlete, list(LIFT_SOURCES)),
+            )
+            titles = sorted(
+                {
+                    r["exercise_title"]
+                    for r in cur.fetchall()
+                    if r.get("exercise_title")
+                    and _canonical_exercise_id(
+                        r.get("exercise_id") or "",
+                        r["exercise_title"],
+                        library,
+                        lib_index,
+                    )
+                    == ex_filter
+                }
+            )
+            cur.execute(
                 """SELECT s.source, s.external_id, s.workout_external_id, s.exercise_id,
                           s.exercise_title, s.weight_kg, s.reps, s.rpe, s.set_type,
                           s.set_order, s.performed_at, w.start_time, w.end_time, w.notes
@@ -1512,9 +1621,9 @@ def read_lifts_history(db, athlete, limit=20, exercise_id=None):
                     AND w.source=s.source
                     AND w.external_id=s.workout_external_id
                    WHERE s.athlete_id=%s AND s.source=ANY(%s)
-                   ORDER BY w.start_time DESC, s.set_order ASC
-                   LIMIT 4000""",
-                (athlete, list(LIFT_SOURCES)),
+                     AND (s.exercise_id=%s OR s.exercise_title=ANY(%s))
+                   ORDER BY w.start_time DESC, s.set_order ASC""",
+                (athlete, list(LIFT_SOURCES), ex_filter, titles),
             )
             rows = [dict(r) for r in cur.fetchall()]
             sessions_map = {}
@@ -1784,7 +1893,7 @@ def read_nutrition_today(db, athlete, now=None):
 
         bw_state = state_store.read_key(cur, athlete, bodyweight.KEY) or {}
         goals = state_store.read_key(cur, athlete, "athlete_goals_v1") or {}
-        food_rem = state_store.read_key(cur, athlete, "food_log_reminder_v1") or {}
+        food_rem = state_store.read_key(cur, athlete, food_log_reminder.KEY) or {}
         first = nutrition.week_start(today) - timedelta(
             days=7 * nutrition.TARGET_LOOKBACK_WEEKS + 7
         )
@@ -1883,10 +1992,11 @@ def record_food_log(db, athlete, body, now=None):
             raise MobileAPIError(422, "invalid_text")
         day_str = str(day)
         store = StateStore(db, athlete)
-        with store.locked() as (root, replace):
-            rem = root.get("food_log_reminder_v1")
+        with store.locked() as tx:
+            root = tx.state
+            rem = root.get(food_log_reminder.KEY)
             if not isinstance(rem, dict):
-                rem = {"version": 1, "outbox": {}, "app_entries": {}}
+                rem = food_log_reminder.new_state(now, APP_SCOPE)
             rem.setdefault("outbox", {})
             entries_by_day = rem.setdefault("app_entries", {})
             day_entries = entries_by_day.setdefault(day_str, [])
@@ -1912,12 +2022,20 @@ def record_food_log(db, athlete, body, now=None):
                     "status": "pending_parse",
                 }
             )
-            queued = rem["outbox"].get("prompt:" + day_str)
-            if isinstance(queued, dict) and queued.get("status") == "pending":
+            reminder_key = "reminder:" + day_str
+            queued = rem["outbox"].get(reminder_key)
+            if queued is None:
+                rem["outbox"][reminder_key] = {
+                    "status": "expired",
+                    "kind": "reminder",
+                    "created_at": now.isoformat(),
+                    "answered_in_app": msg_id,
+                }
+            elif queued.get("status") == "pending":
                 queued["status"] = "expired"
                 queued["answered_in_app"] = msg_id
-            root["food_log_reminder_v1"] = rem
-            replace(root)
+            root[food_log_reminder.KEY] = rem
+            tx.replace(root)
         return {
             "status": "recorded",
             "duplicate": False,

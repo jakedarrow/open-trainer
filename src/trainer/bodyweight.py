@@ -14,7 +14,7 @@ import statistics
 import unicodedata
 from zoneinfo import ZoneInfo
 
-from trainer.discord_checkins import STATE_KEY, identity, reconcile_event
+from trainer.discord_checkins import APP_SCOPE, STATE_KEY, identity, reconcile_event
 
 # Strict: weigh-in state only holds times this module wrote, plus Discord timestamps.
 from trainer.trainer_core import approved, aware_instant as instant, zone_at
@@ -981,12 +981,18 @@ def tick(store, api, cfg, now=None, dry_run=False):
     now = now or datetime.now(UTC)
     root = store.load()
     review = root.get(STATE_KEY)
-    if not review:
+    if not review or review["channel_id"] == APP_SCOPE:
         return {"status": "not_initialized"}
     if review["channel_id"] != api.channel or review["user_id"] != api.user:
         raise ValueError("discord_scope_mismatch")
     # First enabled run starts at the review loop's cursor: old chat is never imported.
     state = root.get(KEY) or new_state(now, api.channel, api.user, review.get("cursor"))
+    if state["channel_id"] == APP_SCOPE:
+        state.update(
+            channel_id=str(api.channel),
+            user_id=str(api.user),
+            cursor=str(review.get("cursor") or "0"),
+        )
     if state["channel_id"] != api.channel or state["user_id"] != api.user:
         raise ValueError("discord_scope_mismatch")
     if getattr(api, "bot_id", None) is None:

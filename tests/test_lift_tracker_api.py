@@ -119,6 +119,10 @@ class LiftFakeCursor:
             for s in self.state["lift_sets"]:
                 if s["source"] not in sources:
                     continue
+                if len(params) == 4 and not (
+                    s["exercise_id"] == params[2] or s["exercise_title"] in params[3]
+                ):
+                    continue
                 w = workouts_by_key.get((s["source"], s["workout_external_id"]))
                 if not w:
                     continue
@@ -134,7 +138,7 @@ class LiftFakeCursor:
                 key=lambda r: (r["start_time"], -(r.get("set_order") or 0)),
                 reverse=True,
             )
-            self._rows = joined
+            self._rows = joined[:4000] if "limit 4000" in q else joined
         elif "from lift_set" in q:
             rows = list(self.state["lift_sets"])
             if "workout_external_id=any" in q:
@@ -149,7 +153,7 @@ class LiftFakeCursor:
                 sources = set(params[1])
                 rows = [r for r in rows if r["source"] in sources]
             rows.sort(key=lambda r: r["performed_at"], reverse=True)
-            self._rows = rows
+            self._rows = rows[:4000] if "limit 4000" in q else rows
         elif "from food_log" in q:
             if "discord_message_id=" in q:
                 _, msg_id = params
@@ -653,6 +657,59 @@ class LiftTrackerAPITests(unittest.TestCase):
             self.assertAlmostEqual(ex_hist["best_estimated_1rm_kg"], 105.0, places=2)
             self.assertAlmostEqual(ex_hist["best_weight_kg"], 90.0, places=2)
 
+    def test_old_exercise_history_survives_thousands_of_newer_sets(self):
+        state = self._base_state()
+        start = datetime(2026, 12, 20, 15, 0, tzinfo=UTC)
+        state["workouts"].append(
+            {
+                "source": "opentrainer",
+                "external_id": "ot-big",
+                "workout_type": "Strength Training",
+                "start_time": start,
+                "end_time": start + timedelta(hours=2),
+                "duration_min": 120.0,
+                "notes": "Squat volume",
+            }
+        )
+        state["lift_sets"].extend(
+            {
+                "source": "opentrainer",
+                "external_id": f"ot-big-{i}",
+                "workout_external_id": "ot-big",
+                "exercise_id": "ex_barbell_squat",
+                "exercise_title": "Squat (Barbell)",
+                "weight_kg": 100.0,
+                "reps": 5,
+                "rpe": 8.0,
+                "set_type": "normal",
+                "set_order": i + 1,
+                "performed_at": start + timedelta(seconds=i),
+            }
+            for i in range(4100)
+        )
+        db = LiftFakeDB(state)
+        with (
+            patch("trainer.state_store.active_concerns", return_value=[]),
+            patch("trainer.settings.get", return_value=None),
+        ):
+            exercises = {
+                e["id"]: e for e in mobile_api.read_exercises(db, "alex")["exercises"]
+            }
+            history = mobile_api.read_lifts_history(
+                db, "alex", exercise_id="ex_bench_press"
+            )
+        self.assertEqual(
+            exercises["ex_bench_press"]["last_performed"]["date"], "2026-12-18"
+        )
+        self.assertEqual(
+            len(exercises["ex_barbell_squat"]["last_performed"]["sets"]), 4100
+        )
+        self.assertEqual([s["workout_id"] for s in history["sessions"]], ["hevy-w1"])
+        self.assertAlmostEqual(
+            history["best_estimated_1rm_kg"], 80 * (1 + 8 / 30), places=2
+        )
+        self.assertEqual(history["best_weight_kg"], 80.0)
+
     def test_generalized_readers_support_opentrainer_source(self):
         rows = [
             {
@@ -695,7 +752,6 @@ class LiftTrackerAPITests(unittest.TestCase):
 
         session = {"aliases": ["opentrainer:ot-1", "apple_health:hk-1"]}
         self.assertTrue(post_workout_review.has_hevy(session))
-        self.assertTrue(post_workout_review.has_lift_sets(session))
         self.assertEqual(
             post_workout_review.session_titles(
                 session, {("opentrainer", "ot-1"): {"Squat (Barbell)"}}

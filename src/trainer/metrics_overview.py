@@ -57,12 +57,10 @@ def _extract_checkin_efforts(review_state: dict[str, Any] | None) -> dict[str, f
             continue
         val = float(eff["athlete_reply"])
         for alias in session.get("aliases") or ():
-            src = alias.get("source")
-            eid = alias.get("external_id")
+            src, _, eid = str(alias).partition(":")
             if src and eid:
                 out[f"{src}:{eid}"] = val
-            if eid:
-                out[str(eid)] = val
+                out[eid] = val
     return out
 
 

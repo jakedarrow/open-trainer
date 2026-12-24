@@ -200,12 +200,16 @@ def vo2_tier(percentile: float | None) -> str | None:
     return "Superior"
 
 
-def _missing_profile_fields(sex: str | None, bw_kg: float | None) -> list[str]:
+def _missing_profile_fields(
+    sex: str | None, bw_kg: float | None, age: int | float | None
+) -> list[str]:
     missing = []
     if normalize_sex(sex) is None:
         missing.append("sex")
     if bw_kg is None or bw_kg <= 0:
         missing.append("bodyweight")
+    if age is None:
+        missing.append("age")
     return missing
 
 
@@ -261,7 +265,7 @@ def score_lift(
     """Return percentile, tier, and provenance for a single lift anchor."""
     if baseline not in VALID_BASELINES:
         raise ValueError(f"invalid_baseline:{baseline}")
-    missing = _missing_profile_fields(sex, bw_kg)
+    missing = _missing_profile_fields(sex, bw_kg, age)
     if missing:
         return {
             "status": "missing_profile",
@@ -317,8 +321,8 @@ def score_dots(
     *,
     age: int | None = None,
 ) -> dict[str, Any]:
-    missing = _missing_profile_fields(sex, bw_kg)
-    if missing:
+    missing = _missing_profile_fields(sex, bw_kg, age)
+    if set(missing) - {"age"}:
         return {
             "status": "missing_profile",
             "missing_fields": missing,
@@ -352,6 +356,17 @@ def score_dots(
     dots = dots_score(total, bw_kg, norm_sex)
     gl = ipf_gl_score(total, bw_kg, norm_sex)
     bracket = strength_age_bracket(age)
+    if missing:
+        return {
+            "status": "missing_profile",
+            "missing_fields": missing,
+            "total_kg": total,
+            "dots": dots,
+            "ipf_gl": gl,
+            "openpowerlifting_percentile": None,
+            "tier": None,
+            "age_bracket": bracket,
+        }
     data = load_benchmarks()
     bucket = (
         data["openpowerlifting_raw"][norm_sex].get(bracket)
@@ -435,7 +450,7 @@ def evaluate_strength_benchmarks(
     if baseline not in VALID_BASELINES:
         raise ValueError(f"invalid_baseline:{baseline}")
     resolved_age = age if age is not None else age_from_dob(dob, as_of=as_of)
-    missing = _missing_profile_fields(sex, bw_kg)
+    missing = _missing_profile_fields(sex, bw_kg, resolved_age)
     data = load_benchmarks()
     exercises = strength_report.get("exercises") or {}
 

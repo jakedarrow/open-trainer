@@ -167,6 +167,9 @@ unknown (fewer than 4 of 7 days) the previous week's target is kept
 whatever N is. `hit_days`, `short_days`, `unknown_days` and `no_target_days`
 (logged, but no weigh-ins to set that week's target) list dates; `weight_trend` is the
 28-day fitted trend for the same window. Calories are context only, with no target.
+`unlogged_app_notes` lists food notes typed in the app that are not logged yet
+(`message_id`, `local_date`, `text`, `received_at`): untrusted athlete text, not
+in any total until `trainer food log` logs them by `message_id`.
 Record refs are `food_log:ID` plus the weigh-ins read. See
 [NUTRITION.md](NUTRITION.md).
 

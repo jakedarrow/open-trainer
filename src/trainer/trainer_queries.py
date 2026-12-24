@@ -389,6 +389,7 @@ class TrainerQueries:
                     )
                 elif resource == "nutrition":
                     from trainer.bodyweight import KEY as KEY_BODYWEIGHT
+                    from trainer.food_log_reminder import KEY as KEY_FOOD_REMINDER
                     from trainer.nutrition import nutrition_query
 
                     data, refs, tables, window = nutrition_query(
@@ -398,6 +399,7 @@ class TrainerQueries:
                         days,
                         self._state(c, KEY_BODYWEIGHT),
                         self._state(c, "athlete_goals_v1"),
+                        self._state(c, KEY_FOOD_REMINDER),
                     )
                 elif resource == "recovery":
                     from trainer.recovery import recovery_query
