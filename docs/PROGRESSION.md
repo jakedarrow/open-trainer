@@ -33,6 +33,16 @@ usual. Nothing changes Hevy, Calendar or the Watch on its own.
    "Bench 125 lb; if Sunday's sets all reach 10 at RPE 7 or lower, use 130." A
    session that hasn't happened earns nothing, but its increase isn't deferred
    a week.
+5. **A weight below the last normal session says why, and what earns it back.**
+   The exercise note names the last weight, the reason, and the result that
+   restores it: "Press 70 today, was 80: first week back after being ill.
+   Back to 80 next time if all sets reach 8 at RPE 7 or lower." If no reason holds up, use the last
+   weight.
+6. **An ignored prescription isn't repeated.** When the athlete goes past the
+   prescribed weight or reps on the same lift in two sessions, the next plan
+   changes: raise the base if effort was at or below target and no symptom
+   followed, or ask what would make the limit worth keeping. The same note a
+   third time won't work.
 
 ## Defaults, applied with judgment
 
@@ -50,6 +60,14 @@ usual. Nothing changes Hevy, Calendar or the Watch on its own.
   be. Reasonable examples, not rules: two or three steps after 15 reps at
   RPE 6–7 in an 8–15 range; waiting for a second session before jumping when
   the first overshoot is a surprise.
+- **Give a way up and a ceiling.** Each main lift's note says when to add weight
+  during the session and where to stop: "Press 80. If the first set reaches 10 at
+  RPE 7 or lower, use 85. Nothing above 85 today." An athlete who feels strong then has
+  a planned next step instead of a guess. When pain or an injury phase limits the
+  lift, the prescribed weight is the ceiling, and the note says so.
+- **Extra reps at high effort aren't earned weight.** Reps past the range at RPE 9
+  or 10 mean the set went too close to failure for the target: hold the weight and
+  stop earlier.
 - **Hold or go down when the evidence says so:** pain on that lift, an injury
   phase, illness, the lift not done, effort above the target, or soreness that
   interfered with priority endurance sessions.
@@ -191,14 +209,18 @@ the same evidence-first idea:
 
 ## How it shows up in the weekly proposal
 
-One line per main lift: last performed session, the range for this block, and
-the proposed dose with its reason. For example (illustrative):
+One line per main lift: last performed session, the range for this block, the
+proposed dose with its reason, and its way up and ceiling. The same reason, way up
+and ceiling go in the exercise's `notes`, in one or two short sentences, because
+that is what the athlete reads in Hevy between sets. For example (illustrative):
 
 > Bench (heavy compound, phased back in: 8–10 at RPE 7): last healthy session
-> 3x16 @120 lb -> new range, weight from reps table -> 3x8–10 @125 lb.
+> 3x16 @120 lb -> new range, weight from reps table -> 3x8–10 @125 lb. Ceiling 125
+> while it's phased back in.
 >
 > Lat pulldown (stable compound, hypertrophy 8–15): last time 3x15 @115 lb, no
-> RPE yet -> top of the range -> 3x8–15 @120 lb.
+> RPE yet -> top of the range -> 3x8–15 @120 lb. If the first set reaches 15 at
+> RPE 7 or lower, 125; nothing above that.
 >
 > Lateral raise (isolation, 12–20): last time 3x15 @15 lb -> inside the range
 > -> hold at 15 lb, aim for more reps.
