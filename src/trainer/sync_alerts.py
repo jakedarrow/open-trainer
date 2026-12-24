@@ -17,7 +17,25 @@ SOURCES = ("healthkit", "hevy")
 SERVER_FAILURE_ERRORS = ("import_failed", "service_unavailable", "schema_mismatch")
 HEALTHKIT_SERVER_FAILURE_MIN = 2
 HEALTHKIT_SERVER_CONFIRM = timedelta(minutes=15)
+DEFAULT_HEALTHKIT_STALE_HOURS = 18
+DEFAULT_HEALTHKIT_CONFIRM_HOURS = 2
 DEFAULT_CONFIRM = timedelta(hours=6)
+
+
+def healthkit_thresholds():
+    """Return (stale_hours, confirm_hours) from settings, with safe defaults."""
+    stale = DEFAULT_HEALTHKIT_STALE_HOURS
+    confirm = DEFAULT_HEALTHKIT_CONFIRM_HOURS
+    try:
+        configured_stale = settings.get("health", "stale_alert_hours")
+        configured_confirm = settings.get("health", "stale_confirm_hours")
+    except settings.SettingsError:
+        return stale, confirm
+    if isinstance(configured_stale, int) and configured_stale >= 1:
+        stale = configured_stale
+    if isinstance(configured_confirm, int) and configured_confirm >= 1:
+        confirm = configured_confirm
+    return stale, confirm
 
 
 def new_state(now, channel, user):
@@ -49,7 +67,13 @@ def set_offline(state, until, now):
     return state
 
 
-def observe(rows, state, now):
+def observe(
+    rows,
+    state,
+    now,
+    *,
+    healthkit_stale_hours=DEFAULT_HEALTHKIT_STALE_HOURS,
+):
     """No workout/metric values participate; zero-new-row imports are successes."""
     result = {}
     for source in SOURCES:
@@ -65,7 +89,7 @@ def observe(rows, state, now):
         if source == "healthkit":
             server_failures = row.get("server_failures", 0)
             server_failing = server_failures >= HEALTHKIT_SERVER_FAILURE_MIN
-            stale = age >= 48 or server_failing
+            stale = age >= healthkit_stale_hours or server_failing
             cause = (
                 "import_failure"
                 if server_failing
@@ -87,7 +111,13 @@ def observe(rows, state, now):
     return result
 
 
-def evaluate(state, observations, now):
+def evaluate(
+    state,
+    observations,
+    now,
+    *,
+    healthkit_confirm_hours=DEFAULT_HEALTHKIT_CONFIRM_HOURS,
+):
     state = copy.deepcopy(state)
     offline = state.get("offline_until") and now < instant(state["offline_until"])
     for source in SOURCES:
@@ -161,9 +191,14 @@ def evaluate(state, observations, now):
             incident["delivery"] == "sent"
             and incident.get("message_state") == "recovered"
         )
-        confirm_window = (
-            HEALTHKIT_SERVER_CONFIRM if o.get("fast_confirm") else DEFAULT_CONFIRM
-        )
+        if source == "healthkit":
+            confirm_window = (
+                HEALTHKIT_SERVER_CONFIRM
+                if o.get("fast_confirm")
+                else timedelta(hours=healthkit_confirm_hours)
+            )
+        else:
+            confirm_window = DEFAULT_CONFIRM
         if now - instant(incident["first_seen"]) >= confirm_window:
             incident["confirmed"] = True
     state["last_checked_at"] = now.isoformat()
@@ -404,8 +439,19 @@ def tick(store, api, now=None, dry_run=False):
         return dict(status="disabled")
     if state["channel_id"] != api.channel or state["user_id"] != api.user:
         raise ValueError("discord_scope_mismatch")
-    observations = observe(store.evidence(), state, now)
-    next_state = evaluate(state, observations, now)
+    stale_hours, confirm_hours = healthkit_thresholds()
+    observations = observe(
+        store.evidence(),
+        state,
+        now,
+        healthkit_stale_hours=stale_hours,
+    )
+    next_state = evaluate(
+        state,
+        observations,
+        now,
+        healthkit_confirm_hours=confirm_hours,
+    )
     zone = zone_at(approved(root), now)
     if dry_run:
         return dict(
