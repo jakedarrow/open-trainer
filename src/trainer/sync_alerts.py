@@ -14,6 +14,10 @@ from trainer import settings
 KEY = "sync_alerts_v1"
 UTC = timezone.utc
 SOURCES = ("healthkit", "hevy")
+SERVER_FAILURE_ERRORS = ("import_failed", "service_unavailable", "schema_mismatch")
+HEALTHKIT_SERVER_FAILURE_MIN = 2
+HEALTHKIT_SERVER_CONFIRM = timedelta(minutes=15)
+DEFAULT_CONFIRM = timedelta(hours=6)
 
 
 def new_state(now, channel, user):
@@ -59,17 +63,26 @@ def observe(rows, state, now):
             continue
         age = (now - last).total_seconds() / 3600
         if source == "healthkit":
-            stale = age >= 48
-            cause = row.get("failure_kind") or "upload_missing"
+            server_failures = row.get("server_failures", 0)
+            server_failing = server_failures >= HEALTHKIT_SERVER_FAILURE_MIN
+            stale = age >= 48 or server_failing
+            cause = (
+                "import_failure"
+                if server_failing
+                else (row.get("failure_kind") or "upload_missing")
+            )
+            fast_confirm = server_failing
         else:
             stale = age >= 24 and row.get("failures", 0) >= 2
             cause = "server_sync"
+            fast_confirm = False
         # Absent Hevy attempts are not proof of a source failure or a missed workout.
         unknown = source == "hevy" and age >= 24 and row.get("failures", 0) < 2
         result[source] = dict(
             health="unknown" if unknown else "stale" if stale else "healthy",
             cause=cause,
             last_success=stamp,
+            fast_confirm=fast_confirm,
         )
     return result
 
@@ -148,7 +161,10 @@ def evaluate(state, observations, now):
             incident["delivery"] == "sent"
             and incident.get("message_state") == "recovered"
         )
-        if now - instant(incident["first_seen"]) >= timedelta(hours=6):
+        confirm_window = (
+            HEALTHKIT_SERVER_CONFIRM if o.get("fast_confirm") else DEFAULT_CONFIRM
+        )
+        if now - instant(incident["first_seen"]) >= confirm_window:
             incident["confirmed"] = True
     state["last_checked_at"] = now.isoformat()
     return state
@@ -346,11 +362,20 @@ class AlertStore:
             if apple.get("last_success"):
                 apple["last_success"] = apple["last_success"].isoformat()
             c.execute(
-                """SELECT CASE WHEN error_message IN ('import_failed','service_unavailable') THEN 'import_failure'
+                """SELECT CASE WHEN error_message IN ('import_failed','service_unavailable','schema_mismatch') THEN 'import_failure'
                                     ELSE 'upload_rejected' END AS failure_kind
                          FROM sync_run WHERE athlete_id=%s AND source='apple_health' AND trigger_type='direct_upload'
                          AND status='failed' AND finished_at > COALESCE(%s::timestamptz, '-infinity'::timestamptz)
                          ORDER BY finished_at DESC LIMIT 1""",
+                (self.athlete, apple.get("last_success")),
+            )
+            apple.update(c.fetchone() or {})
+            c.execute(
+                """SELECT count(*) AS server_failures
+                         FROM sync_run WHERE athlete_id=%s AND source='apple_health' AND trigger_type='direct_upload'
+                         AND status='failed'
+                         AND error_message IN ('import_failed','service_unavailable','schema_mismatch')
+                         AND finished_at > COALESCE(%s::timestamptz, '-infinity'::timestamptz)""",
                 (self.athlete, apple.get("last_success")),
             )
             apple.update(c.fetchone() or {})
