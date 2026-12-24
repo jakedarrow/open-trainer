@@ -5,7 +5,14 @@ from decimal import Decimal
 import hashlib
 import json
 from zoneinfo import ZoneInfo
-from trainer.trainer_core import instant, kind, overlaps, workout_effort
+from trainer.trainer_core import (
+    instant,
+    is_lift_source,
+    kind,
+    lift_source_priority,
+    overlaps,
+    workout_effort,
+)
 from trainer.running_workout_delivery import RunningPlanError, validate_document
 
 METRIC_VERSION = 2
@@ -105,10 +112,11 @@ def concern_context(rows):
 
 
 def group_workouts(rows, sets):
-    """Prefer Hevy lifting details while retaining every original source identity."""
+    """Prefer structured lifting details (OpenTrainer / Hevy) while retaining every source identity."""
     groups = []
     for row in sorted(
-        rows, key=lambda w: (w["source"] != "hevy", instant(w["start_time"]))
+        rows,
+        key=lambda w: (lift_source_priority(w["source"]), instant(w["start_time"])),
     ):
         category = kind(row) or row["workout_type"]
         candidate = {**clean(row), "kind": category}
@@ -130,11 +138,11 @@ def group_workouts(rows, sets):
         candidate.update(
             id=digest(key)[:20], evidence_ref="workout:" + key, sources=[alias], sets=[]
         )
-        if row["source"] == "hevy":
+        if is_lift_source(row["source"]):
             candidate["sets"] = [
                 clean(s)
                 for s in sets
-                if s["source"] == "hevy"
+                if s["source"] == row["source"]
                 and s["workout_external_id"] == row["external_id"]
             ]
         groups.append(candidate)

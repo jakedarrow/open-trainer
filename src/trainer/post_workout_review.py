@@ -18,10 +18,13 @@ from trainer import exercise_library
 from trainer.feedback_routing import EFFORT_QUESTION, describe, route_message
 from trainer.run_intensity import annotate_post_prompts
 from trainer.trainer_core import (
+    LIFT_SOURCES,
     UTC,
     approved,
     instant,
+    is_lift_source,
     kind,
+    lift_source_priority,
     overlaps,
     workout_effort,
     zone_at,
@@ -163,7 +166,8 @@ def discover(state, rows, approval, now):
     enabled = instant(state["enabled_at"])
     sessions = state["sessions"]
     for row in sorted(
-        rows, key=lambda x: (x["source"] != "hevy", instant(x["start_time"]))
+        rows,
+        key=lambda x: (lift_source_priority(x["source"]), instant(x["start_time"])),
     ):
         category = kind(row)
         end = instant(row["end_time"])
@@ -198,7 +202,10 @@ def discover(state, rows, approval, now):
         if existing:
             if alias not in existing["aliases"]:
                 existing["aliases"].append(alias)
-            if row["source"] == "hevy":
+            if is_lift_source(row["source"]) and (
+                existing.get("source") != "opentrainer"
+                or row["source"] == "opentrainer"
+            ):
                 existing.update(payload)
             record_scores(existing, row)
             continue
@@ -293,7 +300,11 @@ def concern_part(concern):
 
 
 def has_hevy(session):
-    return any(a.startswith("hevy:") for a in session.get("aliases", []))
+    prefixes = tuple(f"{src}:" for src in LIFT_SOURCES)
+    return any(a.startswith(prefixes) for a in session.get("aliases", []))
+
+
+has_lift_sets = has_hevy
 
 
 def part_mentioned(part, text):
@@ -303,13 +314,16 @@ def part_mentioned(part, text):
 
 
 def session_titles(session, titles):
-    """Hevy exercise titles for a session, from its hevy:<id> aliases."""
-    return {
-        t
-        for a in session.get("aliases", [])
-        if a.startswith("hevy:")
-        for t in (titles or {}).get(a.split(":", 1)[1], ())
-    }
+    """Structured lift exercise titles for a session, from its opentrainer:<id>/hevy:<id> aliases."""
+    prefixes = tuple(f"{src}:" for src in LIFT_SOURCES)
+    found = set()
+    for a in session.get("aliases", []):
+        if not a.startswith(prefixes):
+            continue
+        src, wid = a.split(":", 1)
+        for t in (titles or {}).get((src, wid), ()) or (titles or {}).get(wid, ()):
+            found.add(t)
+    return found
 
 
 def loaded_concerns(session, concerns, titles, library):
@@ -1007,18 +1021,20 @@ class ReviewStore:
             return state_store.active_concerns(c, self.athlete)
 
     def exercise_titles(self, external_ids):
-        """Hevy workout id -> exercise titles, to match lifts against tracked concerns."""
+        """Lift workout id -> exercise titles, to match lifts against tracked concerns."""
         with self.db.get_cursor() as c:
             c.execute(
-                """SELECT workout_external_id, exercise_title FROM lift_set
-                WHERE athlete_id=%s AND source='hevy' AND workout_external_id=ANY(%s)""",
-                (self.athlete, list(external_ids)),
+                """SELECT source, workout_external_id, exercise_title FROM lift_set
+                WHERE athlete_id=%s AND source=ANY(%s) AND workout_external_id=ANY(%s)""",
+                (self.athlete, list(LIFT_SOURCES), list(external_ids)),
             )
             result = {}
             for row in c.fetchall():
-                result.setdefault(row["workout_external_id"], set()).add(
-                    row["exercise_title"]
-                )
+                wid = row["workout_external_id"]
+                src = row.get("source")
+                result.setdefault(wid, set()).add(row["exercise_title"])
+                if src:
+                    result.setdefault((src, wid), set()).add(row["exercise_title"])
             return result
 
     def workouts(self, now):
@@ -1163,6 +1179,7 @@ def tick(store, api, now=None, dry_run=False):
     approval = approved(root)
     concerns = store.active_concerns()
     discover(state, rows, approval, now)
+    lift_prefixes = tuple(f"{src}:" for src in LIFT_SOURCES)
     hevy_ids = sorted(
         a.split(":", 1)[1]
         for s in state["sessions"].values()
@@ -1170,7 +1187,7 @@ def tick(store, api, now=None, dry_run=False):
         and s.get("kind") == "lift"
         and now - seen_at(s) <= PROMPT_WINDOW
         for a in s.get("aliases", [])
-        if a.startswith("hevy:")
+        if a.startswith(lift_prefixes)
     )
     titles = store.exercise_titles(hevy_ids) if concerns and hevy_ids else {}
     prompts(state, rows, approval, now, concerns, previous_approved(root), titles)

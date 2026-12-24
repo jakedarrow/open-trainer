@@ -9,6 +9,21 @@ from zoneinfo import ZoneInfo
 
 UTC = timezone.utc
 
+LIFT_SOURCES = ("opentrainer", "hevy")
+
+
+def is_lift_source(source):
+    return source in LIFT_SOURCES
+
+
+def lift_source_priority(source):
+    """Structured lift sources sort ahead of Apple Health; native opentrainer wins ties."""
+    if source == "opentrainer":
+        return 0
+    if source == "hevy":
+        return 1
+    return 2
+
 
 NAIVE_POLICIES = ("accept", "reject")
 
