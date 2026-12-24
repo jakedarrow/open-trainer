@@ -1,11 +1,15 @@
 import copy
+import os
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 from trainer.sync_alerts import (
     KEY,
     AlertAPI,
+    AlertStore,
     alert_text,
     new_state,
     observe,
@@ -17,15 +21,30 @@ from trainer.sync_alerts import (
     waking_hours,
 )
 
+URL = os.environ.get("STATE_STORE_TEST_DATABASE_URL")
+SCHEMA = (
+    Path(__file__).resolve().parents[1]
+    / "src/trainer/migrations/001_initial_schema.sql"
+)
 NOW = datetime(2026, 11, 3, 18, tzinfo=timezone.utc)  # 10am Pacific
 
 
-def data(apple_age=0, hevy_age=0, failures=0, failure_kind=None, server_failures=0):
+def data(
+    apple_age=0,
+    hevy_age=0,
+    failures=0,
+    failure_kind=None,
+    server_failures=0,
+    server_minutes=60,
+    schema_mismatch=False,
+):
     return dict(
         healthkit=dict(
             last_success=(NOW - timedelta(hours=apple_age)).isoformat(),
             failure_kind=failure_kind,
             server_failures=server_failures,
+            server_failure_minutes=server_minutes,
+            schema_mismatch=schema_mismatch,
         ),
         hevy=dict(
             last_success=(NOW - timedelta(hours=hevy_age)).isoformat(),
@@ -97,8 +116,8 @@ class AlertTests(unittest.TestCase):
         api = API()
         self.assertFalse(s["incidents"]["healthkit"]["confirmed"])
         self.assertEqual(send(s, api)["sent"], 0)
-        s = step(s, NOW + timedelta(minutes=10), rows)
-        self.assertEqual(send(s, api, NOW + timedelta(minutes=10))["sent"], 0)
+        s = step(s, NOW + timedelta(minutes=5), rows)
+        self.assertEqual(send(s, api, NOW + timedelta(minutes=5))["sent"], 0)
         s = step(s, NOW + timedelta(minutes=15), rows)
         self.assertEqual(send(s, api, NOW + timedelta(minutes=15))["sent"], 1)
         for h in (1, 7, 24, 48):
@@ -167,6 +186,46 @@ class AlertTests(unittest.TestCase):
         root["post_workout_review_v1"] = {}
         result = tick(store, api, NOW, dry_run=True)
         self.assertEqual(result["observations"]["healthkit"]["health"], "stale")
+
+    def test_phone_that_uploads_once_and_goes_silent_again_pings_again(self):
+        api = API()
+        s, last = initial(), NOW - timedelta(hours=18)
+        single = NOW + timedelta(hours=9)  # one manual upload at 19:00, then nothing
+        sent_at = []
+        t = NOW
+        while t < NOW + timedelta(days=9):
+            if t >= single:
+                last = single
+            rows = dict(
+                healthkit={"last_success": last.isoformat()},
+                hevy={"last_success": t.isoformat(), "failures": 0},
+            )
+            s = step(s, t, rows)
+            if send(s, api, t)["sent"]:
+                sent_at.append(t)
+            t += timedelta(minutes=15)
+        self.assertEqual(
+            sent_at,
+            # 10:15 that day, then 13:15 the next: 3 + 5 waking hours after 19:00.
+            [NOW + timedelta(minutes=15), NOW + timedelta(hours=27, minutes=15)],
+        )
+        self.assertEqual([e[1] for e in api.edits], [True])
+
+    def test_returning_server_fault_edits_the_message_without_a_new_ping(self):
+        failing = dict(server_failures=2, schema_mismatch=True)
+        api, s, t = API(), initial(), NOW
+        for minutes, rows in (
+            (0, data(1, **failing)),
+            (15, data(1, **failing)),
+            (30, data(0)),
+            (60, data(-0.5, **failing)),
+            (75, data(-0.5, **failing)),
+        ):
+            t = NOW + timedelta(minutes=minutes)
+            s = step(s, t, rows)
+            send(s, api, t)
+        self.assertEqual(len(api.sent), 1)
+        self.assertEqual([e[1] for e in api.edits], [True, False])
 
     def test_snooze_restarts_the_count_but_never_resolves_a_sent_alert(self):
         rows = data(apple_age=18)
@@ -333,6 +392,12 @@ class AlertTests(unittest.TestCase):
         s = step(initial(), rows=data(apple_age=1, server_failures=1))
         self.assertEqual(s["incidents"], {})
 
+        # One upload's quick retries aren't an outage, unless the schema is wrong.
+        burst = data(apple_age=1, server_failures=3, server_minutes=0.1)
+        self.assertEqual(step(initial(), rows=burst)["incidents"], {})
+        burst["healthkit"]["schema_mismatch"] = True
+        self.assertIn("healthkit", step(initial(), rows=burst)["incidents"])
+
         # Two or more server-side failures start an import_failure suspicion right away.
         rows = data(apple_age=1, failure_kind="import_failure", server_failures=2)
         s = step(initial(), rows=rows)
@@ -343,8 +408,8 @@ class AlertTests(unittest.TestCase):
         api = API()
         self.assertEqual(send(s, api)["sent"], 0)
 
-        # Confirmed 15 minutes later instead of waiting 48h + 6h.
-        t = NOW + timedelta(minutes=15)
+        # Confirmed by the next 15-minute check, even one that starts a little early.
+        t = NOW + timedelta(minutes=14, seconds=50)
         s = step(s, t, rows)
         self.assertTrue(s["incidents"]["healthkit"]["confirmed"])
         self.assertEqual(send(s, api, t)["sent"], 1)
@@ -369,11 +434,9 @@ class AlertTests(unittest.TestCase):
         self.assertEqual(api.sent, [])
 
     def test_alert_store_evidence_counts_schema_mismatch_server_failures(self):
-        from trainer.sync_alerts import AlertStore
-
         cur = Mock()
         cur.fetchone.side_effect = [
-            {"last_success": NOW},
+            {"last_success": NOW, "last_import": NOW + timedelta(minutes=2)},
             {"failure_kind": "import_failure"},
             {"server_failures": 3},
             {"last_success": NOW},
@@ -388,6 +451,9 @@ class AlertTests(unittest.TestCase):
         self.assertEqual(evidence["healthkit"]["server_failures"], 3)
         sql_calls = " ".join(c.args[0] for c in cur.execute.call_args_list)
         self.assertIn("schema_mismatch", sql_calls)
+        # Failures count from when the import landed, not when the export was made.
+        for call in cur.execute.call_args_list[1:3]:
+            self.assertEqual(call.args[1][1], NOW + timedelta(minutes=2))
 
     def test_hevy_requires_stale_success_and_multiple_failures(self):
         s = initial()
@@ -588,3 +654,80 @@ class WorkerIntegrationTests(unittest.TestCase):
 
     def test_cloud_dry_run_propagates_to_both_passes(self):
         self.assertEqual(self.run_worker(dry_run=True), 0)
+
+
+@unittest.skipUnless(URL, "requires STATE_STORE_TEST_DATABASE_URL (throwaway Postgres)")
+class EvidenceTests(unittest.TestCase):
+    """The evidence SQL against the real schema."""
+
+    def setUp(self):
+        import psycopg2
+        from psycopg2.extensions import make_dsn
+        from trainer.db import Database
+
+        schema = "sync_alerts_test_" + uuid4().hex[:12]
+        admin = psycopg2.connect(URL)
+        admin.autocommit = True
+        self.cursor = admin.cursor()
+        self.cursor.execute(f"CREATE SCHEMA {schema}")
+        self.cursor.execute(f"SET search_path={schema}")
+        self.cursor.execute(SCHEMA.read_text())
+        self.cursor.execute("INSERT INTO athlete (athlete_id,name) VALUES ('alex','A')")
+        db = Database(make_dsn(URL, options=f"-csearch_path={schema}"))
+        self.store = AlertStore(db, athlete="alex")
+        self.addCleanup(admin.close)
+        self.addCleanup(self.cursor.execute, f"DROP SCHEMA {schema} CASCADE")
+        self.addCleanup(db.close)
+
+    def upload(self, generated, completed):
+        self.cursor.execute(
+            """INSERT INTO health_upload_receipt
+               (athlete_id,batch_id,payload_sha256,generated_at,completed_at,result)
+               VALUES ('alex',%s,'x',%s,%s,'{"status":"completed"}')""",
+            (str(uuid4()), generated, completed),
+        )
+
+    def failed_upload(self, at, error):
+        self.cursor.execute(
+            """INSERT INTO sync_run
+               (athlete_id,source,trigger_type,status,error_message,started_at,finished_at)
+               VALUES ('alex','apple_health','direct_upload','failed',%s,%s,%s)""",
+            (error, at, at),
+        )
+
+    def health(self):
+        found = observe(self.store.evidence(), initial(), NOW)["healthkit"]
+        return found["health"], found["cause"]
+
+    def test_no_uploads_or_failures(self):
+        self.assertEqual(self.store.evidence()["healthkit"]["server_failures"], 0)
+
+    def test_failures_before_a_successful_retry_do_not_count(self):
+        made = NOW - timedelta(minutes=30)
+        self.failed_upload(made + timedelta(seconds=5), "import_failed")
+        self.failed_upload(made + timedelta(minutes=8), "import_failed")
+        self.upload(made, made + timedelta(minutes=10))
+        self.assertEqual(self.health(), ("healthy", "upload_missing"))
+
+    def test_one_upload_retrying_is_not_an_outage_but_a_second_upload_is(self):
+        self.upload(NOW - timedelta(hours=2), NOW - timedelta(hours=2))
+        first = NOW - timedelta(hours=1)
+        for seconds in (0, 2, 6):
+            self.failed_upload(
+                first + timedelta(seconds=seconds), "service_unavailable"
+            )
+        self.assertEqual(self.health()[0], "healthy")
+        self.failed_upload(NOW - timedelta(minutes=5), "service_unavailable")
+        self.assertEqual(self.health(), ("stale", "import_failure"))
+
+    def test_a_schema_mismatch_needs_no_second_upload(self):
+        self.upload(NOW - timedelta(hours=2), NOW - timedelta(hours=2))
+        for seconds in (0, 2):
+            self.failed_upload(NOW - timedelta(seconds=seconds), "schema_mismatch")
+        self.assertEqual(self.health(), ("stale", "import_failure"))
+
+    def test_rejected_uploads_are_not_server_failures(self):
+        self.upload(NOW - timedelta(hours=2), NOW - timedelta(hours=2))
+        for minutes in (0, 30):
+            self.failed_upload(NOW - timedelta(minutes=minutes), "invalid_batch")
+        self.assertEqual(self.health()[0], "healthy")
