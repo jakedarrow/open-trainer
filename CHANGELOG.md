@@ -2,11 +2,14 @@
 
 All notable changes to Open Trainer are documented here.
 
-## Unreleased
+## v0.1.2 — Food-log reminder fix
 
 - The evening food-log reminder is no longer skipped because of a morning
   #nutrition post, which is usually yesterday's food. Only posts from local noon
   on count as today's log.
+- `docs/POST_WORKOUT_REVIEWS.md` now describes the check-in schedule and concern
+  questions as they work.
+- No database migrations.
 
 ## v0.1.1 — Faster, more accurate sync alerts
 
