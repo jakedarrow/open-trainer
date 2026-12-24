@@ -2,6 +2,23 @@
 
 All notable changes to Open Trainer are documented here.
 
+## v0.1.1 — Faster, more accurate sync alerts
+
+- Missing HealthKit uploads alert after 8 waking hours (time outside quiet hours)
+  instead of 54 clock hours. Configure with `health.stale_waking_hours`. A phone
+  that uploads once and goes silent again gets a new alert.
+- Persistent server-side upload failures alert at the next check. Uploads refused
+  for a schema or settings problem are now recorded.
+- New `GET /readyz` checks upload settings and database schema. Point
+  `ops.upload_health_url` at it; `/healthz` remains a liveness check.
+- A stale phone upload no longer fails `trainer ingest` or looks like a runner
+  outage, and a takeover ends only when the primary runner succeeds.
+- `trainer food log-correct` replaces a logged message's items and keeps the
+  earlier version. The evening food-log reminder is shorter.
+- The four coaching skills are now one `trainer` skill with a reference file per
+  job. New message style guide in `docs/VOICE.md`.
+- No database migrations.
+
 ## v0.1.0 — Initial Public Release
 
 - Installable `trainer` Python package and CLI (`trainer query`, `publish`,
