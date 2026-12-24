@@ -484,7 +484,7 @@ def _ensure_review_state(root, now):
 
 def _sync_review_sessions(db, athlete, now):
     """Discover newly uploaded workouts into ``post_workout_review_v1`` without Discord."""
-    store = StateStore(db, athlete)
+    store = StateStore(db, athlete, create=True)
     with db.get_cursor() as cur:
         athlete_row = _fetch_athlete(cur, athlete)
         cur.execute(
@@ -831,7 +831,7 @@ def record_checkin_reply(db, athlete, body, now=None):
     text = " ".join(parts)[:MAX_NOTES_CHARS]
 
     reply_key = f"app:{client_id}"
-    store = StateStore(db, athlete)
+    store = StateStore(db, athlete, create=True)
     with store.locked() as tx:
         root = tx.state
         state = root.get(post_workout_review.STATE_KEY)
@@ -961,7 +961,7 @@ def record_bodyweight(db, athlete, body, now=None):
         day_str = str(recorded_at.astimezone(ZoneInfo(zone_name)).date())
 
     message_id = f"app:{client_id}"
-    store = StateStore(db, athlete)
+    store = StateStore(db, athlete, create=True)
     with store.locked() as tx:
         root = tx.state
         bw = root.get(bodyweight.KEY)
@@ -1458,7 +1458,7 @@ def _record_lift_workout_in_tx(bound_db, athlete, parsed, now):
     titles_map = {workout_id: title_set, ("opentrainer", workout_id): title_set}
     checkin_recorded = False
 
-    store = StateStore(bound_db, athlete)
+    store = StateStore(bound_db, athlete, create=True)
     with store.locked() as tx:
         root = tx.state
         approval = approved(root)
@@ -1991,7 +1991,7 @@ def record_food_log(db, athlete, body, now=None):
         if not 1 <= len(blurb_text) <= MAX_NOTES_CHARS:
             raise MobileAPIError(422, "invalid_text")
         day_str = str(day)
-        store = StateStore(db, athlete)
+        store = StateStore(db, athlete, create=True)
         with store.locked() as tx:
             root = tx.state
             rem = root.get(food_log_reminder.KEY)

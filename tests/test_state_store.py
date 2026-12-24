@@ -1067,3 +1067,35 @@ class BackfillTests(PostgresCase):
             self.reads()["phases"]["records"], {"new": {"phase": "protect"}}
         )
         self.assertEqual(self.reads()["state"], self.raw())
+
+
+class MissingRowTests(PostgresCase):
+    """A fresh install: setup creates the athlete row, nothing creates bot_state."""
+
+    def setUp(self):
+        super().setUp()
+        with self.admin.cursor() as c:
+            c.execute(f"INSERT INTO {self.schema}.athlete VALUES ('fresh')")
+
+    def test_locked_without_create_still_reports_missing(self):
+        with self.assertRaises(Missing):
+            with StateStore(self.db, "fresh", Missing).locked():
+                pass
+
+    def test_locked_with_create_starts_from_empty_state(self):
+        with StateStore(self.db, "fresh", Missing, create=True).locked() as tx:
+            self.assertEqual(tx.state, {})
+            tx.replace({"bodyweight_v1": {"entries": {}}})
+        self.assertEqual(
+            StateStore(self.db, "fresh").state(), {"bodyweight_v1": {"entries": {}}}
+        )
+
+    def test_create_leaves_an_existing_row_alone(self):
+        with StateStore(self.db, "t", create=True).locked() as tx:
+            self.assertEqual(tx.state, self.INITIAL)
+        self.assertEqual(self.raw(), self.INITIAL)
+
+    def test_create_for_unknown_athlete_reports_missing(self):
+        with self.assertRaises(Missing):
+            with StateStore(self.db, "nobody", Missing, create=True).locked():
+                pass
