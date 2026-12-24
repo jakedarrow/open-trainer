@@ -1,10 +1,13 @@
 # Discord workout review loop
 
-The worker requests GitHub Actions runs on quarter-hour boundaries. Recent
-scheduled runs have actually been hours apart, so punctual delivery is not yet
-verified. GitHub may delay scheduled jobs; it is not a real-time chat server. It works while the
-Mac is asleep. No new paid hosting service, model provider, or iPhone permission
-is required. Existing HealthKit upload and Watch scheduling are unchanged.
+The worker is a scheduled job, not a real-time chat server. You supply the
+schedule in your own deployment: an always-on host (such as a Raspberry Pi) every
+15 minutes, with a GitHub Actions workflow every 30 minutes as the fallback.
+GitHub can start scheduled jobs hours late, so on Actions alone check-ins and
+acknowledgements may arrive late, and a next-morning check is skipped if no run
+happens inside its window. Neither needs the Mac to be awake. No new paid hosting
+service, model provider, or iPhone permission is required. Existing HealthKit
+upload and Watch scheduling are unchanged.
 
 ## Behavior
 
@@ -235,13 +238,15 @@ It also sends the evening food-log reminder to the separate #nutrition channel
 (`NUTRITION_CHANNEL_ID`, off unless `FOOD_LOG_REMINDER_ENABLED=true`); see
 [BODYWEIGHT.md](BODYWEIGHT.md#evening-food-log-reminder).
 
-## Active elbow/wrist monitoring
+## Active concern monitoring
 
 The worker reads the active concerns from the injury phase tracker
 (`state_store.active_concerns`: tracked records not cleared; see
-[INJURY_PHASES.md](INJURY_PHASES.md)), not injury_signal rows. Canonical elbow/wrist
-labels add a pain question to future lifting prompts and the existing next-morning
-run follow-up; arbitrary clinical note text is never inserted as instructions.
+[INJURY_PHASES.md](INJURY_PHASES.md)), not injury_signal rows.
+Any tracked concern, whatever the body part, adds a pain question to the check-in
+for a run or lift that loaded it, and to the next-morning follow-up. The check-in
+question gives the canonical body part and side, the concern's phase and, for
+lifts, the exercises that loaded it; clinical note text is never inserted.
 Questions do not infer a diagnosis, change prescriptions, or clear an active
 concern. The on-demand trainer review explicitly flags recorded active concerns
 for coaching review before load progression. A tracked concern requires
@@ -249,4 +254,4 @@ reassessment; it is not proof the symptom is still present or an automatic deloa
 
 A bare numeric rating is accepted as effort only when replying to the explicit
 effort follow-up. Multi-question pain/effort prompts require a labeled effort
-answer so an elbow pain score is not silently converted into session RPE.
+answer so a pain score is not silently converted into session RPE.
