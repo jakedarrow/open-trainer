@@ -2,6 +2,12 @@
 
 All notable changes to Open Trainer are documented here.
 
+## Unreleased
+
+- The evening food-log reminder is no longer skipped because of a morning
+  #nutrition post, which is usually yesterday's food. Only posts from local noon
+  on count as today's log.
+
 ## v0.1.1 — Faster, more accurate sync alerts
 
 - Missing HealthKit uploads alert after 8 waking hours (time outside quiet hours)
