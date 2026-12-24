@@ -19,8 +19,8 @@ from trainer.trainer_core import approved, aware_instant as instant, zone_at
 KEY = "food_log_reminder_v1"
 UTC = timezone.utc
 TEXT = (
-    "Evening food log: reply here with what you ate today, at the detail of a "
-    "normal summary (meals, rough amounts, protein source)."
+    "Evening food log: drop what you ate today. Rough meat/protein weights "
+    "(or fraction of a pack), milk or protein brand, and bread/tortilla size help most."
 )
 DISCORD_EPOCH_MS = 1420070400000
 # The reconciliation search starts this long before the claim, for clock skew.

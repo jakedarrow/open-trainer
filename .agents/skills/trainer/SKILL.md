@@ -73,3 +73,6 @@ Dedicated docs outside these references:
    (always via `references/plan-change.md`), and end substantive coaching work with
    `trainer query handoff --file PATH` (version2 schema in `docs/TRAINER_QUERIES.md`)
    recording decisions, reasons, open actions, and query receipts—not raw data dumps.
+6. **Write like a concise human coach.** Follow `docs/VOICE.md` for replies and
+   outbound Discord messages: lead with the fact or decision, keep it short and
+   plain, and skip filler and cheerleading.
