@@ -82,24 +82,82 @@ def send(state, api, now=NOW, zone="America/Los_Angeles"):
 class AlertTests(unittest.TestCase):
     def test_normal_delays_and_zero_workouts_do_not_alert(self):
         s = initial()
-        for rows in (data(47, 23), data(0, 0, failures=8), data(0, 100, failures=0)):
+        for rows in (data(17, 23), data(0, 0, failures=8), data(0, 100, failures=0)):
             updated = step(s, rows=rows)
             self.assertEqual(updated["incidents"], {})
         self.assertEqual(observe(data(0, 100, 0), s, NOW)["hevy"]["health"], "unknown")
 
-    def test_suspect_then_confirm_six_hours_later_not_repeated_immediate_checks(self):
-        s = step(initial())
+    def test_suspect_then_confirm_two_hours_later_not_repeated_immediate_checks(self):
+        s = step(initial(), rows=data(apple_age=18))
         api = API()
         self.assertFalse(s["incidents"]["healthkit"]["confirmed"])
         self.assertEqual(send(s, api)["sent"], 0)
-        s = step(s)
-        self.assertEqual(send(s, api)["sent"], 0)
-        s = step(s, NOW + timedelta(hours=6))
-        self.assertEqual(send(s, api, NOW + timedelta(hours=6))["sent"], 1)
-        for h in (7, 24, 48, 100):
-            s = step(s, NOW + timedelta(hours=h))
+        # 1 hour later is still unconfirmed.
+        s = step(s, NOW + timedelta(hours=1), rows=data(apple_age=19))
+        self.assertFalse(s["incidents"]["healthkit"]["confirmed"])
+        self.assertEqual(send(s, api, NOW + timedelta(hours=1))["sent"], 0)
+        # 2 hours later confirms and sends once.
+        s = step(s, NOW + timedelta(hours=2), rows=data(apple_age=20))
+        self.assertTrue(s["incidents"]["healthkit"]["confirmed"])
+        self.assertEqual(send(s, api, NOW + timedelta(hours=2))["sent"], 1)
+        for h in (3, 7, 24, 48):
+            s = step(s, NOW + timedelta(hours=h), rows=data(apple_age=18 + h))
             send(s, api, NOW + timedelta(hours=h))
         self.assertEqual(len(api.sent), 1)
+
+    def test_healthkit_thresholds_can_be_configured_via_settings(self):
+        from unittest.mock import patch
+        from trainer.sync_alerts import healthkit_thresholds
+
+        with patch.dict(
+            "os.environ",
+            {
+                "TRAINER_ATHLETE_ID": "alex",
+                "HEALTHKIT_STALE_ALERT_HOURS": "24",
+                "HEALTHKIT_STALE_CONFIRM_HOURS": "3",
+            },
+            clear=True,
+        ):
+            self.assertEqual(healthkit_thresholds(), (24, 3))
+
+        s = evaluate(
+            initial(),
+            observe(data(apple_age=20), initial(), NOW, healthkit_stale_hours=24),
+            NOW,
+            healthkit_confirm_hours=3,
+        )
+        self.assertEqual(s["incidents"], {})
+
+        s = evaluate(
+            initial(),
+            observe(data(apple_age=24), initial(), NOW, healthkit_stale_hours=24),
+            NOW,
+            healthkit_confirm_hours=3,
+        )
+        s = evaluate(
+            s,
+            observe(
+                data(apple_age=26),
+                s,
+                NOW + timedelta(hours=2),
+                healthkit_stale_hours=24,
+            ),
+            NOW + timedelta(hours=2),
+            healthkit_confirm_hours=3,
+        )
+        self.assertFalse(s["incidents"]["healthkit"]["confirmed"])
+        s = evaluate(
+            s,
+            observe(
+                data(apple_age=27),
+                s,
+                NOW + timedelta(hours=3),
+                healthkit_stale_hours=24,
+            ),
+            NOW + timedelta(hours=3),
+            healthkit_confirm_hours=3,
+        )
+        self.assertTrue(s["incidents"]["healthkit"]["confirmed"])
 
     def test_recovery_before_confirmation_cancels_suspicion(self):
         s = step(initial())
@@ -114,7 +172,11 @@ class AlertTests(unittest.TestCase):
         api = API()
         self.assertEqual(send(s, api, t)["sent"], 0)
         t += timedelta(hours=10)
-        s = step(s, t, data())
+        fresh = dict(
+            healthkit={"last_success": t.isoformat()},
+            hevy={"last_success": t.isoformat(), "failures": 0},
+        )
+        s = step(s, t, fresh)
         self.assertEqual(send(s, api, t)["sent"], 0)
         self.assertEqual(api.sent, [])
 
@@ -301,8 +363,14 @@ class AlertTests(unittest.TestCase):
     def test_hevy_requires_stale_success_and_multiple_failures(self):
         s = initial()
         self.assertEqual(step(s, rows=data(0, 25, 1))["incidents"], {})
-        self.assertIn("hevy", step(s, rows=data(0, 25, 2))["incidents"])
-        self.assertEqual(step(s, rows=data(0, 23, 2))["incidents"], {})
+        s = step(s, rows=data(0, 25, 2))
+        self.assertIn("hevy", s["incidents"])
+        # Hevy still requires the 6-hour confirmation window.
+        s = step(s, NOW + timedelta(hours=2), rows=data(0, 27, 2))
+        self.assertFalse(s["incidents"]["hevy"]["confirmed"])
+        s = step(s, NOW + timedelta(hours=6), rows=data(0, 31, 2))
+        self.assertTrue(s["incidents"]["hevy"]["confirmed"])
+        self.assertEqual(step(initial(), rows=data(0, 23, 2))["incidents"], {})
 
     def test_unknown_evidence_cannot_confirm_or_deliver_old_suspicion(self):
         s = step(initial(), rows=data(0, 25, 2))

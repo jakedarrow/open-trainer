@@ -26,9 +26,12 @@ athlete_user_id = "000000000000000004"
 
 [health]
 # Direct phone uploads are the supported Apple Health transport.
-# Overridden by APPLE_HEALTH_TRANSPORT and HEALTH_UPLOAD_ATHLETE.
+# Overridden by APPLE_HEALTH_TRANSPORT, HEALTH_UPLOAD_ATHLETE,
+# HEALTHKIT_STALE_ALERT_HOURS and HEALTHKIT_STALE_CONFIRM_HOURS.
 transport = "direct"
 upload_athlete = "your-athlete-id"
+stale_alert_hours = 18
+stale_confirm_hours = 2
 
 [bodyweight]
 # Morning weigh-in prompt window. Overridden by BODYWEIGHT_PROMPT_ENABLED,
