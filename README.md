@@ -85,7 +85,7 @@ trainer selfcheck
 ```text
 open-trainer/
 ├── src/trainer/           # Package, 16 CLI commands, squashed schema, exercise library
-├── .agents/skills/        # 4 coaching skills (workout review, weekly planning, illness, plan change)
+├── .agents/skills/        # Coaching skill (SKILL.md router + per-job references)
 ├── docs/                  # 17 technical and coaching guides
 ├── tests/                 # Offline & PostgreSQL tests on synthetic fixtures
 ├── trainer.example.toml   # Non-secret settings template
