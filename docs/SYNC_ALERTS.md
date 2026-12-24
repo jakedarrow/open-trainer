@@ -18,13 +18,15 @@ Alerts cannot report a total worker/database outage while that worker cannot run
   the alert arrives soon after 18:00; with the last upload at 21:00, soon after
   15:00 the next day.
   Repeated server-side upload failures (`import_failed`, `service_unavailable`,
-  or `schema_mismatch`, at least two after the last successful upload) start a
-  suspicion immediately instead of waiting.
+  or `schema_mismatch`) start a suspicion immediately instead of waiting.
+  That takes at least two failures since the last successful import, spread over at
+  least 5 minutes so one upload's quick retries don't count as an outage. A schema
+  mismatch can't clear by itself, so it skips the 5 minutes.
 - Hevy: last completed sync must be at least 24 hours old, with at least two failed
   attempts after that success. Zero-workout/zero-new-row successful syncs count.
   Missing attempts alone are unknown, not proof that the Hevy source failed.
-- Confirm the suspicion on another worker observation at least 15 minutes later for
-  HealthKit and 6 hours later for Hevy.
+- Confirm the suspicion on another worker observation at least 10 minutes later for
+  HealthKit (in practice the next 15-minute check) and 6 hours later for Hevy.
   Healthy data cancels an unsent suspicion. Unknown evidence breaks confirmation.
   No sleep/nap, ring completion or expected-workout inference participates.
 - Use existing review quiet hours (default 22:00–08:00), in the published travel
@@ -36,7 +38,9 @@ Alerts cannot report a total worker/database outage while that worker cannot run
   visible in preview/log status for reconciliation. Do not reset a sent or
   uncertain incident to force a retry.
 - Recovery edits the original message without any mentions. A relapse before
-  24 hours of observed health updates that same message silently. After a healthy
+  24 hours of observed health updates that same message silently, with one
+  exception: a phone that uploads and then goes silent for the full limit again is a
+  new outage and gets a new mention. After a healthy
   observation at least 24 hours after recovery, close/rearm the incident. A new
   outage still needs its own confirmation. An unsent suspicion can be
   cancelled immediately; it never produced a user notification.

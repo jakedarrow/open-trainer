@@ -11,6 +11,7 @@ from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 from trainer.migrate import SchemaError
+from trainer.settings import SettingsError
 from trainer.server import (
     MAX_BODY,
     UploadError,
@@ -108,6 +109,26 @@ class UploadBoundaryTests(unittest.TestCase):
         )
         repo_cls.return_value.finish_sync_run.assert_called_once_with(
             42, status="failed", error_message="schema_mismatch"
+        )
+
+    def test_a_settings_failure_is_recorded_for_the_last_uploading_athlete(self):
+        cursor = self.db.get_cursor.return_value.__enter__.return_value
+        cursor.fetchone.return_value = {"athlete_id": "upload-test"}
+        with (
+            patch("trainer.migrate.check"),
+            patch(
+                "trainer.server.upload_athlete", side_effect=SettingsError("missing")
+            ),
+            patch("trainer.server.SyncRunRepository") as repo_cls,
+        ):
+            repo_cls.return_value.start_sync_run.return_value = 42
+            status, _, _ = request(create_app(self.db, token_hash=TOKEN_HASH), batch())
+        self.assertEqual(status, 503)
+        repo_cls.return_value.start_sync_run.assert_called_once_with(
+            "upload-test", "apple_health", trigger_type="direct_upload"
+        )
+        repo_cls.return_value.finish_sync_run.assert_called_once_with(
+            42, status="failed", error_message="service_unavailable"
         )
 
     def test_readyz_checks_config_and_schema_without_leaking_errors(self):

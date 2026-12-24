@@ -125,6 +125,15 @@ class CatchUpTests(unittest.TestCase):
             )
         )
 
+    def test_short_alerted_gap_is_not_called_a_few_days(self):
+        gaps = upload_gap_alerted(self.alert_root(NOW - timedelta(hours=40)))
+        self.arrive([run(1), run(0)], gaps=gaps)
+        self.assertTrue(
+            self.catch_up()["content"].startswith(
+                "These workouts came through together"
+            )
+        )
+
     def test_alert_for_a_later_gap_is_not_mentioned(self):
         self.arrive(
             [run(3), run(1)],
