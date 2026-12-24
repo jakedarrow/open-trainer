@@ -34,7 +34,8 @@ Start locally with:
 Render terminates TLS and supplies the HTTPS URL. `/healthz` is a liveness
 check, not an assertion that the database is reachable. `/readyz` checks
 configuration and database schema compatibility (`migrate.check`) and returns a
-sanitized `200` or `503` without writing any records. Request bodies are
+sanitized `200` or `503` without writing any records; point
+`ops.upload_health_url` at it. Request bodies are
 limited to 16 MiB, must include Content-Length, and are authenticated before
 reading. Authenticated `POST /v1/health/batches` requests that fail schema or
 settings checks record a sanitized failed `sync_run` row so source-sync alerts
