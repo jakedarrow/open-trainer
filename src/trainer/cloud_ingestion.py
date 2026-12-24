@@ -120,11 +120,17 @@ def _transport():
 
 
 def run_ingestion(service, athlete=None, trigger="cloud"):
-    """Attempt each source independently; one source failure must fail the job."""
+    """Attempt each pull source; stale direct phone uploads are informational.
+
+    In direct transport mode, Apple Health is pushed by the phone and freshness
+    alerts are owned by sync_alerts_v1. Reporting stale phone uploads as a job
+    failure would fail the runner's heartbeat and trigger false failover alerts
+    even when the runner is healthy and Hevy synced cleanly.
+    """
     athlete = athlete or settings.athlete_id()
     transport = _transport()
     if transport == "direct":
-        # The phone imports on arrival; scheduled runs only check its freshness.
+        # The phone imports on arrival; scheduled runs only report its freshness.
         with service.db.get_cursor() as cur:
             cur.execute(
                 "SELECT max(generated_at) AS latest FROM health_upload_receipt WHERE athlete_id=%s",
@@ -134,7 +140,7 @@ def run_ingestion(service, athlete=None, trigger="cloud"):
         apple = {
             "status": "completed"
             if latest and latest >= datetime.now(timezone.utc) - timedelta(hours=48)
-            else "failed"
+            else "stale"
         }
     else:
         raise ExportError(f"Unsupported Apple Health transport: {transport}")
@@ -151,10 +157,9 @@ def run_ingestion(service, athlete=None, trigger="cloud"):
         "rows_new",
         "rows_updated",
     }
+    job_ok = sources["hevy"].get("status") == "completed"
     return {
-        "status": "completed"
-        if all(s.get("status") == "completed" for s in sources.values())
-        else "failed",
+        "status": "completed" if job_ok else "failed",
         "sources": {
             name: {key: value for key, value in result.items() if key in allowed}
             for name, result in sources.items()

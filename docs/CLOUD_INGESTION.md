@@ -13,8 +13,9 @@ Required environment secrets: `DATABASE_URL` (PostgreSQL connection string) and
 
 Scheduled ingestion runs twice daily (01:23 and 13:23 UTC) and checks that the
 phone's direct upload service (`docs/DIRECT_HEALTH_UPLOAD.md`) has recorded a
-successful Apple Health upload within the last 48 hours. Each source is checked
-or imported independently; any failure exits non-zero. Data writes use
+successful Apple Health upload within the last 48 hours. A failed Hevy import
+exits non-zero. A missing phone upload is only reported as `stale`, because the
+runner can't fix it; source-sync alerts cover it (`docs/SYNC_ALERTS.md`). Data writes use
 idempotent repositories, and a PostgreSQL transaction advisory lock prevents
 overlapping runs.
 
