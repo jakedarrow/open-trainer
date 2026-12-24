@@ -17,11 +17,12 @@ from trainer.sync_alerts import (
 NOW = datetime(2026, 11, 3, 18, tzinfo=timezone.utc)  # 10am Pacific
 
 
-def data(apple_age=0, hevy_age=0, failures=0, failure_kind=None):
+def data(apple_age=0, hevy_age=0, failures=0, failure_kind=None, server_failures=0):
     return dict(
         healthkit=dict(
             last_success=(NOW - timedelta(hours=apple_age)).isoformat(),
             failure_kind=failure_kind,
+            server_failures=server_failures,
         ),
         hevy=dict(
             last_success=(NOW - timedelta(hours=hevy_age)).isoformat(),
@@ -235,6 +236,67 @@ class AlertTests(unittest.TestCase):
         self.assertEqual(s["incidents"]["healthkit"]["delivery"], "pending")
         api.fail = None
         self.assertEqual(send(s, api, t)["sent"], 1)
+
+    def test_repeated_healthkit_server_failures_escalate_in_15_minutes(self):
+        # A single transient server error does not alert when data is fresh.
+        s = step(initial(), rows=data(apple_age=1, server_failures=1))
+        self.assertEqual(s["incidents"], {})
+
+        # Two or more server-side failures start an import_failure suspicion right away.
+        rows = data(apple_age=1, failure_kind="import_failure", server_failures=2)
+        s = step(initial(), rows=rows)
+        self.assertIn("healthkit", s["incidents"])
+        self.assertEqual(s["incidents"]["healthkit"]["cause"], "import_failure")
+        self.assertFalse(s["incidents"]["healthkit"]["confirmed"])
+
+        api = API()
+        self.assertEqual(send(s, api)["sent"], 0)
+
+        # Confirmed 15 minutes later instead of waiting 48h + 6h.
+        t = NOW + timedelta(minutes=15)
+        s = step(s, t, rows)
+        self.assertTrue(s["incidents"]["healthkit"]["confirmed"])
+        self.assertEqual(send(s, api, t)["sent"], 1)
+        self.assertIn("no phone troubleshooting", api.sent[0])
+
+    def test_healthkit_server_failure_suspicion_cancels_on_recovery_and_respects_quiet_hours(
+        self,
+    ):
+        rows = data(apple_age=1, server_failures=2)
+        s = step(initial(), rows=rows)
+        # Fresh upload before the 15-minute confirmation cancels cleanly.
+        s = step(s, NOW + timedelta(minutes=10), data(apple_age=0, server_failures=0))
+        self.assertEqual(s["incidents"], {})
+
+        # Quiet hours still hold a confirmed server-failure alert until morning.
+        night = NOW + timedelta(hours=12)  # 10pm Pacific
+        s = step(initial(), night, rows)
+        s = step(s, night + timedelta(minutes=15), rows)
+        self.assertTrue(s["incidents"]["healthkit"]["confirmed"])
+        api = API()
+        self.assertEqual(send(s, api, night + timedelta(minutes=15))["sent"], 0)
+        self.assertEqual(api.sent, [])
+
+    def test_alert_store_evidence_counts_schema_mismatch_server_failures(self):
+        from trainer.sync_alerts import AlertStore
+
+        cur = Mock()
+        cur.fetchone.side_effect = [
+            {"last_success": NOW},
+            {"failure_kind": "import_failure"},
+            {"server_failures": 3},
+            {"last_success": NOW},
+            {"failures": 0},
+        ]
+        db = Mock()
+        db.get_cursor.return_value.__enter__ = Mock(return_value=cur)
+        db.get_cursor.return_value.__exit__ = Mock(return_value=False)
+
+        evidence = AlertStore(db, athlete="alex").evidence()
+        self.assertEqual(evidence["healthkit"]["failure_kind"], "import_failure")
+        self.assertEqual(evidence["healthkit"]["server_failures"], 3)
+        sql_calls = " ".join(c.args[0] for c in cur.execute.call_args_list)
+        self.assertIn("schema_mismatch", sql_calls)
 
     def test_hevy_requires_stale_success_and_multiple_failures(self):
         s = initial()
