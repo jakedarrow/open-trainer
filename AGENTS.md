@@ -20,5 +20,6 @@ publishes approved training plans to your calendar, workout log, and watch.
 - Test and lint: `python -m unittest discover -s tests -t . -q`, `ruff check .`,
   and `ruff format --check .`.
 - Schema changes use numbered migrations applied before deploy (`docs/DATABASE.md`).
+- Outbound message templates follow `docs/VOICE.md`.
 - Never commit real athlete data, personal identifiers, or secrets into code,
   skills, docs, or test fixtures.

@@ -519,20 +519,10 @@ def validate_log(spec):
     }
 
 
-def log_items(c, athlete, spec):
-    """Save one message's items. A message already logged is left as it is."""
-    entry = validate_log(spec)
-    c.execute(
-        "SELECT count(*) AS n FROM food_log WHERE athlete_id=%s AND discord_message_id=%s",
-        (athlete, entry["discord_message_id"]),
-    )
-    if c.fetchone()["n"]:
-        return {
-            "status": "already_logged",
-            "discord_message_id": entry["discord_message_id"],
-        }
-    saved = []
-    for index, item in enumerate(entry["items"]):
+def _resolve_items(c, athlete, items):
+    """Resolve every item against food_portion before writing any rows."""
+    resolved = []
+    for item in items:
         portion = None
         if item["portion"] is not None:
             portion = find_portion(c, athlete, item["portion"])
@@ -547,6 +537,34 @@ def log_items(c, athlete, spec):
             )  # an estimate is for the amount eaten
             tolerance = item["tolerance"]
             status = "estimated"
+        resolved.append(
+            {
+                "item": item["item"],
+                "portion_id": portion["id"] if portion else None,
+                "amount": item["amount"],
+                "nutrients": nutrients,
+                "tolerance": tolerance,
+                "status": status,
+            }
+        )
+    return resolved
+
+
+def log_items(c, athlete, spec):
+    """Save one message's items. A message already logged is left as it is."""
+    entry = validate_log(spec)
+    c.execute(
+        "SELECT count(*) AS n FROM food_log WHERE athlete_id=%s AND discord_message_id=%s",
+        (athlete, entry["discord_message_id"]),
+    )
+    if c.fetchone()["n"]:
+        return {
+            "status": "already_logged",
+            "discord_message_id": entry["discord_message_id"],
+        }
+    resolved = _resolve_items(c, athlete, entry["items"])
+    saved = []
+    for index, row in enumerate(resolved):
         c.execute(
             """INSERT INTO food_log (athlete_id, local_date, discord_message_id, item_index,
                    words, item, portion_id, amount, nutrients, tolerance, status)
@@ -558,13 +576,106 @@ def log_items(c, athlete, spec):
                 entry["discord_message_id"],
                 index,
                 entry["words"],
-                item["item"],
-                portion["id"] if portion else None,
-                item["amount"],
-                json.dumps(nutrients),
-                tolerance,
-                status,
+                row["item"],
+                row["portion_id"],
+                row["amount"],
+                json.dumps(row["nutrients"]),
+                row["tolerance"],
+                row["status"],
             ),
         )
-        saved.append({"item": item["item"], "status": status, "nutrients": nutrients})
+        saved.append(
+            {
+                "item": row["item"],
+                "status": row["status"],
+                "nutrients": row["nutrients"],
+            }
+        )
     return {"status": "logged", "local_date": str(entry["local_date"]), "items": saved}
+
+
+def correct_log(c, athlete, spec, now):
+    """Replace an already-logged message's items inside one transaction, keeping history."""
+    entry = validate_log(spec)
+    c.execute(
+        """SELECT id, local_date, item_index, words, item, portion_id, amount,
+                  nutrients, tolerance, status, history
+           FROM food_log WHERE athlete_id=%s AND discord_message_id=%s
+           ORDER BY item_index""",
+        (athlete, entry["discord_message_id"]),
+    )
+    existing = [dict(r) for r in c.fetchall()]
+    if not existing:
+        raise NutritionError(f"log_not_found:{entry['discord_message_id']}")
+    resolved = _resolve_items(c, athlete, entry["items"])
+
+    carried_history = []
+    prior_items = []
+    for r in existing:
+        raw_history = r.get("history")
+        if isinstance(raw_history, str):
+            raw_history = json.loads(raw_history)
+        if isinstance(raw_history, list):
+            carried_history.extend(raw_history)
+        raw_nutrients = r["nutrients"]
+        if isinstance(raw_nutrients, str):
+            raw_nutrients = json.loads(raw_nutrients)
+        prior_items.append(
+            {
+                "item_index": int(r["item_index"]),
+                "item": r["item"],
+                "portion_id": r["portion_id"],
+                "amount": float(r["amount"]),
+                "nutrients": raw_nutrients,
+                "tolerance": float(r["tolerance"]),
+                "status": r["status"],
+            }
+        )
+    snapshot = {
+        "replaced_at": now.isoformat(),
+        "local_date": str(existing[0]["local_date"]),
+        "words": existing[0]["words"],
+        "items": prior_items,
+    }
+    full_history = [*carried_history, snapshot]
+
+    c.execute(
+        "DELETE FROM food_log WHERE athlete_id=%s AND discord_message_id=%s",
+        (athlete, entry["discord_message_id"]),
+    )
+    saved = []
+    for index, row in enumerate(resolved):
+        row_history = full_history if index == 0 else []
+        c.execute(
+            """INSERT INTO food_log (athlete_id, local_date, discord_message_id, item_index,
+                   words, item, portion_id, amount, nutrients, tolerance, status, history)
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s::jsonb)""",
+            (
+                athlete,
+                entry["local_date"],
+                entry["discord_message_id"],
+                index,
+                entry["words"],
+                row["item"],
+                row["portion_id"],
+                row["amount"],
+                json.dumps(row["nutrients"]),
+                row["tolerance"],
+                row["status"],
+                json.dumps(row_history),
+            ),
+        )
+        saved.append(
+            {
+                "item": row["item"],
+                "status": row["status"],
+                "nutrients": row["nutrients"],
+            }
+        )
+    return {
+        "status": "corrected",
+        "discord_message_id": entry["discord_message_id"],
+        "local_date": str(entry["local_date"]),
+        "replaced_rows": len(existing),
+        "items": saved,
+    }
