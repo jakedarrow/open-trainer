@@ -2,12 +2,11 @@
 
 The foundation is canonical PostgreSQL data, shared calculations, targeted read-only
 queries, and task skills. There is no standing dossier or report pipeline.
-Skills are maintained in .agents/skills/: trainer-workout-review assesses an
-individual workout and the next session; trainer-weekly-planning drafts the
-next dated week; trainer-illness-return handles illness and the return to
-training; trainer-plan-change changes the current program and publishes approved ones.
+The coaching skill lives in `.agents/skills/trainer/SKILL.md`, with per-job
+reference files under `.agents/skills/trainer/references/` (`workout-review.md`,
+`weekly-planning.md`, `illness-return.md`, `plan-change.md`).
 All use this interface and the same canonical macrocycle/approved-week data.
-[TRAINER_SKILLS.md](TRAINER_SKILLS.md) sets out which skill owns which job.
+[TRAINER_SKILLS.md](TRAINER_SKILLS.md) sets out the skill layout and routing.
 
 ## Commands
 
