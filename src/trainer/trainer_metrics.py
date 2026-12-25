@@ -209,15 +209,16 @@ def safe_approval(approval):
     return result
 
 
+MORNING_OVER = timedelta(days=2)
+
+
 def compact_feedback(state, start, now):
     result = []
     for sid, s in state.get("sessions", {}).items():
         within = s.get("end_time") and start <= instant(s["end_time"]) <= now
-        unresolved = s.get("review_status") in (
-            "ready_for_coach_review",
-            "awaiting_next_morning_feedback",
-        )
-        if not within and not unresolved:
+        replies = s.get("feedback", [])
+        open_replies = sum(not f.get("handled") for f in replies)
+        if not within and not open_replies:
             continue
         item = fields(
             s,
@@ -239,6 +240,18 @@ def compact_feedback(state, start, now):
         )
         item["id"] = sid
         item["evidence_ref"] = "feedback:" + sid
+        # Open until `trainer replies close`; the stored status only tracks prompts.
+        item["open_replies"] = open_replies
+        if (
+            replies
+            and not open_replies
+            and (
+                s.get("review_status") == "ready_for_coach_review"
+                # The next-morning check has come and gone unanswered.
+                or (s.get("end_time") and now - instant(s["end_time"]) > MORNING_OVER)
+            )
+        ):
+            item["review_status"] = "reviewed"
         # The workout's effort and its source; Apple's score and the athlete's reply are both kept.
         if s.get("kind") in ("run", "lift"):
             item["effort"] = workout_effort(s)
@@ -254,9 +267,10 @@ def compact_feedback(state, start, now):
                     "phase",
                     "routing",
                     "concern_ids",
+                    "handled",
                 ),
             )
-            for f in s.get("feedback", [])
+            for f in replies
         ]
         item["delivery"] = [
             {

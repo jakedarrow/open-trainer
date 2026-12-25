@@ -52,6 +52,10 @@ COMMANDS = {
         "trainer.commands.discord_history",
         "Search Discord history and attach missed replies",
     ),
+    "replies": (
+        "trainer.commands.replies",
+        "List check-in replies nobody has dealt with, and close them",
+    ),
     "sync-alerts": (
         "trainer.commands.sync_alerts",
         "Source-sync incident status and controls",

@@ -18,6 +18,7 @@ Start with `goals`, `plan`, and `handoff`, then pull what the question needs:
 
 - **Latest workout:** `workouts --days 3 --limit 3`, `feedback --days 3 --limit 3`,
   and `symptoms` (narrow if the athlete names a specific session).
+- **Open replies:** `trainer replies list`: check-in replies nobody has dealt with yet.
 - **Next session:** `recovery --days 14`. Note which vitals (resting HR, HRV, sleep,
   wrist temp, breathing rate, SpO2) sit away from the athlete's baseline and for how
   many days, alongside how they actually feel.
@@ -41,4 +42,15 @@ Start with `goals`, `plan`, and `handoff`, then pull what the question needs:
   because a review date passed.
 - Answer the athlete's question directly and recommend any concrete adjustment for
   their approval before handing off to `plan-change.md`.
+- Deal with every open reply before you finish: read each one, act on it, then
+  `trainer replies close ID --outcome OUTCOME --note "..."`.
+  - **`possible_pain` marked `untracked`:** ask the athlete, in plain words, whether to
+    track it, quoting what they said and when. Start a concern (`docs/INJURY_PHASES.md`)
+    only after a clear yes. Close it as `concern_proposed` once they answer, either way;
+    until then leave it open. `unclear` means ask what they meant.
+  - **A request about the check-ins, app or trainer itself:** write it down where the
+    athlete keeps those, then close it as `added_to_backlog`.
+  - **A plan change:** close it as `plan_changed` after it is approved and published.
+  - **Nothing to do:** close it as `nothing_needed`. Add a note if it mentioned pain.
+  - Tell the athlete in one or two lines what you closed and what still needs them.
 - Finish a substantive review with a compact version2 handoff (`../SKILL.md`).
