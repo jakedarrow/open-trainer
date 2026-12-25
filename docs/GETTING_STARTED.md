@@ -42,6 +42,10 @@ The companion iOS app talks to `trainer.server:application` over HTTPS:
 - `GET /v1/checkins/pending` & `POST /v1/checkins/reply` — native in-app post-workout check-ins
 - `POST /v1/bodyweight` — native in-app daily weigh-ins
 - `POST /v1/profile` — optional birthday (year, month and year, or full date) and sex
+- `GET /v1/exercises`, `POST /v1/lifts/workouts` & `GET /v1/lifts/history` — native lift tracker
+- `GET /v1/runs/history` — run history for the app's History screen
+- `GET /v1/nutrition/today` & `POST /v1/nutrition/log` — food notes and today's totals ([NUTRITION](NUTRITION.md))
+- `GET /v1/metrics/overview` — the Metrics screen (same data as `trainer query metrics`)
 
 ### Option A: Render Free Tier
 1. Fork `open-trainer` on GitHub and connect it in [Render](https://render.com) as a Web Service (copy `render.example.yaml` or configure directly).
