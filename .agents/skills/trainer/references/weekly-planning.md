@@ -37,6 +37,9 @@ Monday–Sunday program) and getting the athlete's approval for it.
   `progression --weeks 8`. Keep `unknown` and `modified_after_session` prescriptions
   as unknown rather than guessing from Calendar prose or templates. Use `health`
   only when data looks missing or stale.
+- **Open replies:** run `trainer replies list` and deal with every one as in
+  `workout-review.md` ("Coach and record") before drafting, so nothing the athlete
+  already said is missed.
 - **Runs:** `runs --days 14` weighed with self-reports before progressing intervals.
 - **Lifts & symptoms:** inspect actual sets and exact replies (`exercise --name
   "EXACT TITLE" --days 90 --limit 3` for lifts needing a dose call;

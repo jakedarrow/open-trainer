@@ -28,7 +28,8 @@ never print credentials). Full flags and schemas live in `docs/TRAINER_QUERIES.m
   `rings`.
 - **Actions & troubleshooting:** `trainer publish` (calendar, workout log, and
   watch/wearable delivery), `trainer strategy`, `trainer injury`,
-  `trainer environment`, `trainer discord search` / `attach --confirm`,
+  `trainer environment`, `trainer replies` (check-in replies nobody has dealt with),
+  `trainer discord search` / `attach --confirm`,
   `trainer query health`.
 
 ## Route to the right reference
@@ -47,6 +48,7 @@ Dedicated docs outside these references:
 
 - **Strategy / macrocycle revisions:** `docs/TRAINING_STRATEGY.md` (`trainer strategy`).
 - **Joint pain and injury phase transitions:** `docs/INJURY_PHASES.md` (`trainer injury`, `symptoms`, `injuries`).
+- **Closing check-in replies:** `docs/POST_WORKOUT_REVIEWS.md` ("Dealing with replies").
 - **Sync, upload, or delivery trouble:** `docs/SYNC_ALERTS.md` (`trainer query health`).
 
 ## Core principles
