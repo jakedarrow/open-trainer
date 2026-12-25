@@ -1004,7 +1004,10 @@ def catch_up_reply(state, target, msg, now):
     # Unlabelled effort goes to the workout the check-in asked about; older
     # catch-ups asked about the newest.
     asked = state["sessions"].get(target.get("effort_asked_for", newest["id"]))
-    efforts = catch_up_efforts(msg["content"], sessions, asked or newest)
+    default = asked or newest
+    if answered_in_app(default):
+        asked = default = None
+    efforts = catch_up_efforts(msg["content"], sessions, default)
     for s in sessions:
         entry = {
             **extract_feedback(msg["content"], allow_bare_effort=False),
@@ -1033,7 +1036,11 @@ def catch_up_reply(state, target, msg, now):
     listed = "; ".join(catch_up_label(s) for s in sessions[:CATCH_UP_LISTED])
     if len(sessions) > CATCH_UP_LISTED:
         listed += f"; and {len(sessions) - CATCH_UP_LISTED} more"
-    line = f"Saved your feedback for the {len(sessions)} workouts ({listed})."
+    line = (
+        f"Saved your feedback for {describe(sessions[0])}."
+        if len(sessions) == 1
+        else f"Saved your feedback for the {len(sessions)} workouts ({listed})."
+    )
     for s in sessions:
         if efforts.get(s["id"]) is not None:
             line += f" Effort recorded as {efforts[s['id']]:g}/10 for {describe(s)}."
@@ -1044,7 +1051,7 @@ def catch_up_reply(state, target, msg, now):
         line += f" For {describe(asked)}:" + EFFORT_QUESTION
     line += " Your approved program is unchanged."
     # A bare "6" answering the follow-up belongs to the workout it asked about.
-    sid = asked["id"] if follow_up else newest["id"]
+    sid = asked["id"] if follow_up else sessions[0]["id"]
     enqueue(state, f"ack:{mid}", line, sid, "post", mid, False)
     if follow_up:
         state["outbox"][f"ack:{mid}"]["effort_followup_for"] = asked["id"]

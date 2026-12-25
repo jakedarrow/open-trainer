@@ -556,6 +556,23 @@ class CatchUpAnsweredInAppTests(PostgresCase):
         self.assertEqual(self.feedback_ids("s1"), ["app:reply-s1-01"])
         self.assertEqual(self.feedback_ids("s2"), ["777"])
 
+    def test_catch_up_reply_after_the_asked_workout_was_answered_in_app(self):
+        key = self.combine()
+        self.assertEqual(self.review()["outbox"][key]["effort_asked_for"], "s2")
+        self.assertEqual(len(self.deliver()), 1)
+        self.reply("s2")
+        self.discord_reply("9001")
+        review = self.review()
+        self.assertEqual(self.feedback_ids("s2"), ["app:reply-s2-01"])
+        [entry] = review["sessions"]["s1"]["feedback"]
+        self.assertIsNone(entry["effort_0_10"])
+        ack = review["outbox"]["ack:777"]
+        self.assertEqual(ack["session_id"], "s1")
+        self.assertNotIn("effort_followup_for", ack)
+        self.assertNotIn(post_workout_review.EFFORT_QUESTION, ack["content"])
+        self.assertTrue(ack["content"].startswith("Saved your feedback for "))
+        self.assertNotIn("workouts", ack["content"])
+
     def test_discord_reply_to_a_sent_post_prompt_answered_in_app_is_not_saved(self):
         store, state = self.job()
         state["outbox"]["post:s1"].update(status="sent", message_id="8001")
