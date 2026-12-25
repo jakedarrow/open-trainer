@@ -1066,6 +1066,7 @@ def run(
     c, resource, athlete, zone, start, now, today, external=False, fetch_routines=None
 ):
     """Return (data, record_refs, tables, truncated, window)."""
+    from trainer.trainer_core import LIFT_SOURCES, is_lift_source
     from trainer.trainer_metrics import group_workouts
     from trainer.trainer_queries import SET_COLUMNS, WORKOUT_COLUMNS
 
@@ -1082,13 +1083,13 @@ def run(
     rows = [dict(x) for x in c.fetchall()]
     truncated = len(rows) > 1000
     rows = rows[:1000]
-    ids = [w["external_id"] for w in rows if w["source"] == "hevy"]
+    ids = [w["external_id"] for w in rows if is_lift_source(w["source"])]
     sets = []
     if ids:
         c.execute(
-            f"""SELECT {SET_COLUMNS} FROM lift_set WHERE athlete_id=%s AND source='hevy'
+            f"""SELECT {SET_COLUMNS} FROM lift_set WHERE athlete_id=%s AND source=ANY(%s)
             AND workout_external_id=ANY(%s) ORDER BY performed_at DESC,external_id LIMIT 20001""",
-            (athlete, ids),
+            (athlete, list(LIFT_SOURCES), ids),
         )
         sets = [dict(x) for x in c.fetchall()]
         truncated = truncated or len(sets) > 20000

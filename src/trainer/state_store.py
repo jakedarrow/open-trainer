@@ -28,17 +28,25 @@ top-level keys live code reads or writes (docs/ARCHITECTURE.md explains each):
     food_log_reminder_v1                 food_log_reminder          evening #nutrition reminder outbox
     agent_trainer_review_v1              trainer_handoffs           handoff journal
 
-Three ways to write, matching what each caller relied on before this module existed:
+Ways to write, matching what each caller relied on before this module existed:
 
 - `save_key` replaces one top-level key in a single UPDATE. The UPDATE takes the
   row lock and recomputes from the latest committed value, so concurrent saves
   to different keys never overwrite each other.
+- `save_merged` is `save_key` for the Discord jobs (check-ins, weigh-ins, food
+  reminder), whose keys the phone app also writes. Under the row lock it re-reads
+  the key and keeps whatever was committed since the job read it
+  (`merge_changes`), so a job's stale copy never erases an app entry.
 - `merge_key` shallow-merges into one top-level key (also one UPDATE).
 - `locked` reads the whole value under `SELECT ... FOR UPDATE` and lets the
   caller write the whole value back with `replace` in the same transaction.
   Only use it where the caller computes a new whole state from the one it read
   (publication, strategy, training environment, injury phases); the row lock
   makes that safe against every other writer.
+
+`locked(..., create=True)` first creates an empty row for an athlete that has
+none, so the phone app can save on a fresh install, where setup creates only
+the `athlete` row. Jobs keep the default and still report a missing row.
 
 Cursor-level functions take an open cursor so callers already inside a
 transaction keep their transaction boundaries. Reads never fall back to `{}` on
@@ -733,6 +741,57 @@ def merge_key(c, athlete, key, value):
         _copy_to_tables(c, athlete, domains)
 
 
+_ABSENT = object()
+
+
+def merge_changes(base, current, value):
+    """`value`, plus every change made to `current` since `base` was read.
+
+    `base` is what a writer read, `value` what it now wants to write and `current`
+    what is committed. Dicts merge key by key and lists keep `value` plus the
+    items others added. Where both changed the same item, `value` wins, except
+    that a deletion never wins over a change, and an outbox entry the app
+    answered (expired with `answered_in_app`) wins over a `value` still pending,
+    attempted or combined. That entry is also updated in `value` itself, so the job sees
+    it was answered and doesn't send it; an entry already sent stays sent.
+    """
+    if value == base:
+        return current
+    if current == base:
+        return value
+    if isinstance(value, dict) and isinstance(current, dict):
+        if (
+            current.get("status") == "expired"
+            and current.get("answered_in_app")
+            and value.get("status") in ("pending", "attempted", "combined")
+        ):
+            value.update(status="expired", answered_in_app=current["answered_in_app"])
+        base = base if isinstance(base, dict) else {}
+        merged = {}
+        for k in [*value, *(k for k in current if k not in value)]:
+            item = merge_changes(
+                base.get(k, _ABSENT), current.get(k, _ABSENT), value.get(k, _ABSENT)
+            )
+            if item is not _ABSENT:
+                merged[k] = item
+        return merged
+    if isinstance(value, list) and isinstance(current, list):
+        base = base if isinstance(base, list) else []
+        return value + [x for x in current if x not in base and x not in value]
+    return current if value is _ABSENT else value
+
+
+def save_merged(c, athlete, key, base, value, missing=ValueError):
+    """Save one key read as `base` under the row lock, keeping later commits by others."""
+    row, found = _select(
+        c, "state->%s AS value", (key,), athlete, _domains([key]), lock=True
+    )
+    if not row:
+        raise missing(MISSING)
+    current = _lay_over({key: row["value"]}, found)[key]
+    save_key(c, athlete, key, merge_changes(base, current, value), missing)
+
+
 def lock_state(c, athlete, missing=ValueError):
     """The whole state, row-locked until the transaction ends."""
     row, found = _select(c, "state", (), athlete, DOMAINS, lock=True)
@@ -926,13 +985,25 @@ class Locked:
         replace_state(self.cursor, self.athlete, state)
 
 
+def ensure_row(c, athlete):
+    """Create an empty state for an existing athlete that has none. No-op otherwise."""
+    c.execute(
+        "INSERT INTO bot_state (athlete_id) SELECT athlete_id FROM athlete "
+        "WHERE athlete_id=%s ON CONFLICT (athlete_id) DO NOTHING",
+        (athlete,),
+    )
+
+
 @contextmanager
-def locked(db, athlete, missing=ValueError):
+def locked(db, athlete, missing=ValueError, create=False):
     """One transaction holding the row lock; `.state` is the value read under it.
 
     `.cursor` is the same transaction, for any other reads that must agree with it.
+    With `create`, an athlete without a row gets an empty one first.
     """
     with db.get_cursor() as c:
+        if create:
+            ensure_row(c, athlete)
         yield Locked(c, athlete, lock_state(c, athlete, missing))
 
 
@@ -940,10 +1011,12 @@ class StateStore:
     """Per-call transactions over one athlete's state.
 
     `missing` is the exception type raised when the athlete has no bot_state row.
+    `create` makes `locked` create an empty row instead (see `ensure_row`).
     """
 
-    def __init__(self, db, athlete, missing=ValueError):
+    def __init__(self, db, athlete, missing=ValueError, create=False):
         self.db, self.athlete, self.missing = db, athlete, missing
+        self.create = create
 
     def state(self):
         with self.db.get_cursor() as c:
@@ -961,5 +1034,9 @@ class StateStore:
         with self.db.get_cursor() as c:
             save_key(c, self.athlete, key, value, self.missing)
 
+    def save_merged(self, key, base, value):
+        with self.db.get_cursor() as c:
+            save_merged(c, self.athlete, key, base, value, self.missing)
+
     def locked(self):
-        return locked(self.db, self.athlete, self.missing)
+        return locked(self.db, self.athlete, self.missing, self.create)

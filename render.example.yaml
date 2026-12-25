@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: opentrainer-server
+    runtime: python
+    plan: free
+    buildCommand: pip install ".[server]"
+    startCommand: gunicorn trainer.server:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --limit-request-line 4094
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.12
+      - key: TZ
+        value: America/Los_Angeles
+      - key: DATABASE_URL
+        sync: false
+      - key: HEALTH_UPLOAD_TOKEN_SHA256
+        sync: false
+      - key: HEALTH_UPLOAD_ATHLETE
+        sync: false
