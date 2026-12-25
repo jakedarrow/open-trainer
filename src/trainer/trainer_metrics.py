@@ -209,6 +209,9 @@ def safe_approval(approval):
     return result
 
 
+MORNING_OVER = timedelta(days=2)
+
+
 def compact_feedback(state, start, now):
     result = []
     for sid, s in state.get("sessions", {}).items():
@@ -242,7 +245,11 @@ def compact_feedback(state, start, now):
         if (
             replies
             and not open_replies
-            and s.get("review_status") == "ready_for_coach_review"
+            and (
+                s.get("review_status") == "ready_for_coach_review"
+                # The next-morning check has come and gone unanswered.
+                or (s.get("end_time") and now - instant(s["end_time"]) > MORNING_OVER)
+            )
         ):
             item["review_status"] = "reviewed"
         # The workout's effort and its source; Apple's score and the athlete's reply are both kept.

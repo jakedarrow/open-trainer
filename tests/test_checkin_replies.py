@@ -41,6 +41,9 @@ class PainMentionTests(unittest.TestCase):
             "Leg curls were hard, back squat felt great",
             "Happy to be back, sore in a good way",
             "Quads are sore",
+            "No pain, stiffness or soreness in my hip",
+            "No pain and no issues",
+            "No knee or hip pain, went until dark",
             "Effort 7/10, legs tired",
             "Low effort, watch said 2/10",
             "Came back to squats after a week off, all good",
@@ -77,6 +80,24 @@ class PainMentionTests(unittest.TestCase):
                 "Left knee and right hip ached",
                 [("left", "knee"), ("right", "hip")],
             ),
+            # A denial or a zero never answers for the next statement.
+            ("Knee 0/10, wrist hurt on rows", [(None, "wrist")]),
+            ("Hip pain 0/10 in the run and my knee hurt after", [(None, "knee")]),
+            ("Pain 0/10 in hip, left wrist ached", [("left", "wrist")]),
+            ("No, my shoulder hurt on the press", [(None, "shoulder")]),
+            ("No, left knee pain", [("left", "knee")]),
+            ("No my shoulder hurt", [(None, "shoulder")]),
+            ("No knee pain, sore wrist", [(None, "wrist")]),
+            ("No pain, tight hip flexor", [(None, "hip flexor")]),
+            ("no issues with knee, pain in hip", [(None, "hip")]),
+            ("My knee is fine with pain in my hip", [(None, "hip")]),
+            ("Hip pain was zero until the last mile", [(None, "hip")]),
+            ("Hip pain 0/10 until mile 3", [(None, "hip")]),
+            ("My hip isn't pain-free", [(None, "hip")]),
+            ("effort 7/10 with knee at 3/10", [(None, "knee")]),
+            ("knee 3/10 with low effort", [(None, "knee")]),
+            ("both hips hurt", [("left", "hip"), ("right", "hip")]),
+            ("my feet hurt", [("left", "foot"), ("right", "foot")]),
             # The exercise is not the body part.
             ("wrist hurts on shoulder press", [(None, "wrist")]),
         ):
@@ -88,7 +109,8 @@ class PainMentionTests(unittest.TestCase):
             "hip": {"region": "hip", "side": "left", "phase": "rebuild"},
             "wrist": {"region": "wrist_joint", "side": "right", "phase": "cleared"},
             "shin": {"region": "shin", "side": None, "phase": "protect"},
-            "low": {"region": "lower back", "side": None, "phase": "protect"},
+            "low": {"region": "back", "side": None, "phase": "protect"},
+            "foot": {"region": "feet", "side": None, "phase": "protect"},
         }
         for text, status, extra in (
             ("left hip hurts", "tracked", ["hip"]),
@@ -97,6 +119,8 @@ class PainMentionTests(unittest.TestCase):
             ("right wrist hurts", "untracked", ["wrist"]),
             ("shin hurts", "tracked", ["shin"]),
             ("my back hurts", "tracked", ["low"]),
+            ("lower back hurts", "tracked", ["low"]),
+            ("left foot hurts", "tracked", ["foot"]),
             ("left knee hurts", "untracked", []),
             ("it hurts", "unclear", None),
         ):
@@ -106,6 +130,13 @@ class PainMentionTests(unittest.TestCase):
                 self.assertEqual(
                     m.get("concern_ids", m.get("cleared_concern_ids")), extra
                 )
+
+    def test_both_sides_need_a_concern_each(self):
+        records = {"hip": {"region": "hip", "side": "left", "phase": "rebuild"}}
+        self.assertEqual(
+            [(m["side"], m["status"]) for m in check("both hips hurt", records)],
+            [("left", "tracked"), ("right", "untracked")],
+        )
 
 
 def reply(mid, text, **extra):
@@ -138,8 +169,15 @@ def review():
         "plain_feedback": {
             "unassigned": {
                 "104": {"text": "add a warm-up timer?", "reason": "undone"},
-                "105": {"text": "fine", "reason": "awaiting_clarification"},
-            }
+                "105": {
+                    "text": "fine",
+                    "reason": "awaiting_clarification",
+                    "question_id": "q",
+                },
+            },
+            "questions": {
+                "q": {"status": "open", "asked_at": "2026-11-27T18:00:00+00:00"}
+            },
         },
     }
 
@@ -149,14 +187,14 @@ class ReplyTests(unittest.TestCase):
         self.review = review()
 
     def open_ids(self):
-        listed = open_replies(self.review, {})
+        listed = open_replies(self.review, {}, NOW)
         return [r["message_id"] for r in listed["replies"]]
 
     def close(self, *ids, outcome="nothing_needed", note=None):
         return close(self.review, {}, ids, outcome, note, NOW)
 
     def test_list_shows_each_open_message_once_newest_first(self):
-        result = open_replies(self.review, {}, limit=3)
+        result = open_replies(self.review, {}, NOW, limit=3)
         self.assertEqual(
             [r["message_id"] for r in result["replies"]], ["104", "103", "102"]
         )
@@ -183,13 +221,18 @@ class ReplyTests(unittest.TestCase):
                     "handled_at": NOW.isoformat(),
                 },
             )
-        reopen(self.review, ["103", "104"])
+        reopen(self.review, ["103", "104"], NOW)
         self.assertEqual(self.review, before)
 
     def test_a_later_reply_to_the_same_workout_is_open(self):
         self.close("101", "103")
         self.review["sessions"]["a"]["feedback"].append(reply("106", "sore now"))
         self.assertEqual(self.open_ids(), ["106", "104", "102"])
+
+    def test_a_note_is_listed_once_its_question_has_lapsed(self):
+        later = NOW + timedelta(days=2)
+        listed = open_replies(self.review, {}, later)["replies"]
+        self.assertEqual(listed[0]["message_id"], "105")
 
     def test_refusals_change_nothing(self):
         self.close("101")
@@ -206,7 +249,7 @@ class ReplyTests(unittest.TestCase):
             with self.subTest(reason), self.assertRaisesRegex(ReplyError, reason):
                 self.close(*ids, outcome=outcome, note=note)
         with self.assertRaisesRegex(ReplyError, "reply_already_open"):
-            reopen(self.review, ["101", "103"])
+            reopen(self.review, ["101", "103"], NOW)
         self.assertEqual(self.review, before)
 
     def test_tracked_pain_needs_no_note(self):
@@ -227,6 +270,13 @@ class ReplyTests(unittest.TestCase):
             recent["a"]["responses"][0]["handled"]["outcome"], "nothing_needed"
         )
         self.assertEqual(recent["c"]["review_status"], "ready_for_coach_review")
+        self.review["sessions"]["a"]["review_status"] = "awaiting_next_morning_feedback"
+        for days, status in ((1, "awaiting_next_morning_feedback"), (3, "reviewed")):
+            now = datetime(2026, 11, 1 + days, 19, 0, tzinfo=timezone.utc)
+            rows = compact_feedback(self.review, now - timedelta(days=9), now)
+            self.assertEqual(
+                next(r for r in rows if r["id"] == "a")["review_status"], status
+            )
         self.assertEqual(recent["c"]["open_replies"], 1)
 
 
