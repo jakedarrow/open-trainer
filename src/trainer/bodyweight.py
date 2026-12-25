@@ -946,6 +946,8 @@ def deliver(
             attempted_at=now.isoformat(),
         )
         save(state)  # durable claim before the network write
+        if e["status"] == "expired":
+            continue
         try:
             message = api.send(e)
         except Exception as exc:  # noqa: BLE001 - any send error is kept as pending or uncertain, never lost

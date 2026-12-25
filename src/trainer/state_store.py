@@ -749,13 +749,22 @@ def merge_changes(base, current, value):
     `base` is what a writer read, `value` what it now wants to write and `current`
     what is committed. Dicts merge key by key and lists keep `value` plus the
     items others added. Where both changed the same item, `value` wins, except
-    that a deletion never wins over a change.
+    that a deletion never wins over a change, and an outbox entry the app
+    answered (expired with `answered_in_app`) wins over a `value` still pending
+    or attempted. That entry is also updated in `value` itself, so the job sees
+    it was answered and doesn't send it; an entry already sent stays sent.
     """
     if value == base:
         return current
     if current == base:
         return value
     if isinstance(value, dict) and isinstance(current, dict):
+        if (
+            current.get("status") == "expired"
+            and current.get("answered_in_app")
+            and value.get("status") in ("pending", "attempted")
+        ):
+            value.update(status="expired", answered_in_app=current["answered_in_app"])
         base = base if isinstance(base, dict) else {}
         merged = {}
         for k in [*value, *(k for k in current if k not in value)]:
