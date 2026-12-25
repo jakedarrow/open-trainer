@@ -53,6 +53,13 @@ Dedicated docs outside these references:
 
 ## Core principles
 
+0. **Safety before training.** If the athlete describes chest pain, fainting, trouble
+   breathing, stroke signs, or an injury they can't put weight on, or
+   `trainer replies list` shows an `urgent` reply, deal with that first. Tell them to stop
+   and get medical care now (911 or their local number if it's happening). Give no training
+   advice and publish no sessions until they say a clinician has cleared them or explain
+   why it was a false alarm, then close the reply with that note. Never diagnose, and never
+   talk them out of being seen.
 1. **Start from live facts.** Read `goals`, `plan`, and `handoff` alongside the
    queries the question needs—never coach from stale files or memory, and reconcile
    `plan.strategy_consistency: review_required` explicitly.

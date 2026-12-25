@@ -11,6 +11,7 @@ catch-up) is one reply here. Notes the check-in job could not place on a workout
 from trainer.feedback_routing import CLARIFY_WINDOW
 from trainer.pain_mentions import check
 from trainer.trainer_core import instant
+from trainer.urgent_signs import urgent_signs
 
 OUTCOMES = {
     "nothing_needed": "read it; no action follows",
@@ -29,6 +30,8 @@ def _still_asking(plain, note, now):
     """The check-in job may still place this note: its question can be answered."""
     if note.get("reason") != "awaiting_clarification":
         return False
+    if urgent_signs(note.get("text")):
+        return False  # never wait to show this
     question = (plain.get("questions") or {}).get(note.get("question_id")) or {}
     # The job only marks a question expired when another message arrives.
     return bool(
@@ -84,13 +87,17 @@ def is_open(entries):
 
 
 def open_replies(review, records, now, limit=20):
-    """Open replies, newest first, each with possible pain checked against the tracker."""
+    """Open replies, urgent then newest first, with possible pain checked against the tracker."""
     found = [r for r in _replies(review, now).values() if is_open(r["entries"])]
     # Discord IDs grow with time, so they order replies saved without a time.
     found.sort(key=lambda r: (len(r["message_id"]), r["message_id"]), reverse=True)
+    for r in found:
+        r["urgent"] = urgent_signs(r["text"])
+    found.sort(key=lambda r: r["urgent"] is None)  # urgent first, else unchanged
     return {
         "status": "open_replies",
         "open": len(found),
+        "urgent": sum(r["urgent"] is not None for r in found),
         "truncated": len(found) > limit,
         "replies": [
             {
@@ -126,6 +133,7 @@ def close(review, records, message_ids, outcome, note, now):
         flagged = any(
             p["status"] != "tracked" for p in check(replies[mid]["text"], records)
         )
+        flagged = flagged or urgent_signs(replies[mid]["text"]) is not None
         if not note and (outcome != "nothing_needed" or flagged):
             raise ReplyError("reply_note_required")
     handled = {"outcome": outcome, "note": note, "handled_at": now.isoformat()}

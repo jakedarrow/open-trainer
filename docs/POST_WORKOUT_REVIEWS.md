@@ -174,6 +174,29 @@ writes nothing. `--commit` saves the listed messages as feedback
 messages. Review the dry-run list with the athlete before committing. Messages newer
 than the worker's cursor are left to the live worker.
 
+## Urgent replies
+
+Every message the athlete sends in the check-in channel is first checked for signs that
+need a doctor, not a training answer (`src/trainer/urgent_signs.py`). This covers Replies,
+plain messages and chat that matches no check-in. The rules are fixed text patterns, not a
+model.
+
+| Level | Examples | The answer says |
+|---|---|---|
+| `emergency` | Chest pain or pressure, fainting or nearly, trouble breathing, stroke signs | Stop; call 911 or the local number if it's happening or returns; otherwise see a doctor today |
+| `today` | Can't put weight on it, a pop with swelling, a likely break or tear, a hit to the head, very dark urine, pain of 8/10 or more | Stop; doctor or urgent care today |
+| `before_training` | Dizziness, unusual heartbeat, shortness of breath | Stop for today; get checked before the next session |
+
+The reply is still saved, but this answer replaces the usual acknowledgement and effort
+question. It goes out first and ignores quiet hours. For the next 24 hours, other
+acknowledgements only repeat that it stands. `trainer replies list` shows it first, with
+`urgent`, and closing it needs a note.
+
+Limits: the job runs on a timer, so the answer can take as long as the time between runs,
+and it says not to wait for one. The patterns can miss things, so no match does not mean
+the athlete is fine. Messages in the food-log channel are not checked. Nothing changes the
+program automatically.
+
 ## Dealing with replies
 
 Every saved reply stays open until a coaching session closes it.
@@ -185,7 +208,7 @@ trainer replies close ID --outcome plan_changed --note "Moved rows to Friday"
 trainer replies reopen ID
 ```
 
-`list` is read-only: open replies, newest first (20 unless `--limit` says more; `open` is
+`list` is read-only: open replies, urgent ones first, then newest first (20 unless `--limit` says more; `open` is
 the full count), with the workouts each was saved on. Parked notes the worker could not
 place on a workout are included with `unassigned_reason`, except while its question is
 still open.
@@ -198,7 +221,7 @@ still open.
 | `added_to_backlog` | It asks for a change to the trainer, now written down where those are kept. |
 
 `--note` says what was decided. It is required unless nothing was needed and the reply
-mentions no new pain. Closing saves `handled` on the reply and nothing else: no plan or
+is not urgent and mentions no new pain. Closing saves `handled` on the reply and nothing else: no plan or
 concern changes and no Discord message is sent. A later reply to the same workout is open
 again. If the check-in job is running, `close` fails with `already_running`; try again.
 

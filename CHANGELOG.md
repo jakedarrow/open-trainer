@@ -2,6 +2,13 @@
 
 All notable changes to Open Trainer are documented here.
 
+## Unreleased
+
+- A check-in reply that describes an emergency or serious injury (chest pain, fainting,
+  a joint that can't take weight) now gets an answer that says to stop and get seen,
+  even in quiet hours, instead of the usual acknowledgement. `trainer replies list` shows
+  it first as `urgent`.
+
 ## v0.1.4 — Every check-in reply gets dealt with
 
 - `trainer replies` lists check-in replies nobody has dealt with and closes each with
