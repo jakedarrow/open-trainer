@@ -15,7 +15,13 @@ from trainer.discord_checkins import (  # noqa: F401
     reconcile_event,
 )
 from trainer import exercise_library
-from trainer.feedback_routing import EFFORT_QUESTION, describe, route_message
+from trainer.feedback_routing import (
+    EFFORT_QUESTION,
+    describe,
+    message_time,
+    route_message,
+    routing,
+)
 from trainer.run_intensity import annotate_post_prompts
 from trainer.trainer_core import (
     UTC,
@@ -30,7 +36,10 @@ from trainer.injury_phases import workout_loads
 from trainer.injury_taxonomy import CANONICAL_REGIONS, resolve_canonical_region
 from trainer import state_store
 from trainer.state_store import StateStore
+from trainer.urgent_signs import STILL_STANDS, urgent_message, urgent_signs
 
+# How long an urgent answer overrides ordinary acknowledgements.
+URGENT_STANDS = timedelta(hours=24)
 # A check-in stays open this long after the trainer first sees the workout.
 PROMPT_WINDOW = timedelta(hours=48)
 # Workouts that sync later than this (e.g. after a long phone upload gap) get no check-in.
@@ -662,6 +671,48 @@ def queue_missing(state, rows, approval, now):
         ).isoformat()
 
 
+def urgent_reply(state, msg, urgent, now):
+    """Save an urgent reply as usual, but answer only with what to do about it.
+
+    Works for any message in the channel, matched to a check-in or not. The usual
+    acknowledgements would ask for effort or say the program is unchanged.
+    """
+    mid = str(msg["id"])
+    if not route_message(state, msg, now, consume_replies):
+        consume_replies(state, [{**msg, "_routed": True}], now)
+    if mid not in state["processed_replies"]:
+        # No check-in to save it on: keep it where `trainer replies` lists it.
+        routing(state)["unassigned"][mid] = {
+            "text": msg["content"][:4000],
+            "message_at": message_time(msg, now).isoformat(),
+            "reason": "urgent",
+        }
+        state["processed_replies"][mid] = "unassigned"
+    key = "urgent:" + mid
+    # Plain messages sent together share one acknowledgement.
+    acks = {"ack:" + mid} | {
+        g["ack_key"] for g in routing(state)["auto"] if mid in g["message_ids"]
+    }
+    for k in acks & set(state["outbox"]):
+        if state["outbox"][k]["status"] == "pending":
+            state["outbox"][k].update(status="combined", combined_into=key)
+    enqueue(state, key, urgent_message(urgent), None, "urgent", mid, False)
+    state["outbox"][key].update(urgent=True, queued_at=now.isoformat())
+
+
+def keep_urgent_standing(state, now):
+    """For a day after an urgent answer, acknowledgements repeat it and ask nothing."""
+    if not any(
+        e.get("urgent") and now - instant(e["queued_at"]) <= URGENT_STANDS
+        for e in state["outbox"].values()
+    ):
+        return
+    for k, e in state["outbox"].items():
+        if k.startswith("ack:") and e["status"] == "pending":
+            e["content"] = STILL_STANDS
+            e.pop("effort_followup_for", None)
+
+
 def consume_replies(state, messages, now):
     for msg in sorted(messages, key=lambda m: int(m["id"])):
         mid = str(msg["id"])
@@ -672,6 +723,11 @@ def consume_replies(state, messages, now):
             continue
         if mid in state["processed_replies"] or not msg.get("content", "").strip():
             continue
+        if not msg.get("_routed"):
+            urgent = urgent_signs(msg["content"])
+            if urgent:
+                urgent_reply(state, msg, urgent, now)
+                continue
         # Plain (non-Reply) messages and 'wrong' undo: see feedback_routing.py.
         if route_message(state, msg, now, consume_replies):
             continue
@@ -1041,7 +1097,9 @@ def quiet(state, zone, now):
 def deliver(state, api, store, now, zone):
     sent = 0
     unresolved = 0
-    for e in state["outbox"].values():
+    # An urgent answer goes out first, whatever the hour and however many are waiting.
+    queue = sorted(state["outbox"].values(), key=lambda e: not e.get("urgent"))
+    for e in queue:
         if e["status"] in ("sent", "combined"):
             continue
         # Stale unanswered prompts should never be delivered days later after an outage.
@@ -1093,7 +1151,12 @@ def deliver(state, api, store, now, zone):
                 for x in state["outbox"].values()
             )
         )
-        if quiet(state, zone, now) and not morning_window and not morning_reply:
+        if (
+            quiet(state, zone, now)
+            and not morning_window
+            and not morning_reply
+            and not e.get("urgent")
+        ):
             continue
         if e["status"] in ("attempted", "uncertain"):
             if reconcile_event(e, api):
@@ -1103,7 +1166,7 @@ def deliver(state, api, store, now, zone):
                 store.save(state)
                 unresolved += 1
             continue
-        if sent >= 3:
+        if sent >= 3 and not e.get("urgent"):
             break
         # Persist the attempt BEFORE POST. Crashes/timeouts reconcile from history and never blindly resend.
         e.update(
@@ -1158,6 +1221,7 @@ def tick(store, api, now=None, dry_run=False):
     # Scores that synced since the last run, before replies are acknowledged.
     refresh_scores(state, rows)
     consume_replies(state, messages, now)
+    keep_urgent_standing(state, now)
     if messages:
         state["cursor"] = str(max(int(m["id"]) for m in messages))
     approval = approved(root)
