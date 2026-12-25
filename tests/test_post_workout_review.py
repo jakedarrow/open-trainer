@@ -24,13 +24,13 @@ from trainer.post_workout_review import (
 UTC = timezone.utc
 NOW = datetime(2026, 10, 28, 1, 30, tzinfo=UTC)  # Tuesday 18:30 Pacific
 
-# Tracker rows as state_store.active_concerns returns them (live Nov 28).
+# Tracker rows as state_store.active_concerns returns them (invented).
 ANKLE = {
-    "id": "right_ankle_after_long_run_sep12",
-    "concern_id": "right_ankle_after_long_run_sep12",
+    "id": "left_ankle_after_trail_run",
+    "concern_id": "left_ankle_after_trail_run",
     "region": "ankle_joint",
     "canonical_region": "ankle_joint",
-    "side": "right",
+    "side": "left",
     "phase": "rebuild",
     "phase_since": "2026-10-01",
     "pain_limit": 3,
@@ -38,11 +38,11 @@ ANKLE = {
     "status": "active",
 }
 ELBOW = {
-    "id": "left_elbow_cable_lateral_raise",
-    "concern_id": "left_elbow_cable_lateral_raise",
+    "id": "right_elbow_lateral_raise",
+    "concern_id": "right_elbow_lateral_raise",
     "region": "elbow_joint",
     "canonical_region": "elbow_joint",
-    "side": "left",
+    "side": "right",
     "phase": "protect",
     "phase_since": "2026-10-01",
     "pain_limit": 3,
@@ -52,7 +52,7 @@ ELBOW = {
 
 
 def prompts(state, rows, a, now, concerns=None, *rest, **kw):
-    """Default to the live tracker: the right ankle is tracked, so runs load it."""
+    """By default the left ankle is tracked, so runs load it."""
     return review_prompts(
         state, rows, a, now, [ANKLE] if concerns is None else concerns, *rest, **kw
     )
@@ -242,7 +242,7 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(session["feedback"][0]["effort_0_10"], 3)
 
     def test_lift_that_loads_tracked_elbow_asks_about_it_by_phase(self):
-        """a Hevy lift with cable lateral raises loads the protected left elbow."""
+        """a Hevy lift with cable lateral raises loads the protected right elbow."""
         rows = [workout("hevy", "strength", external="lift1")]
         discover(self.state, rows, self.a, NOW)
         prompts(
@@ -255,7 +255,7 @@ class ReviewTests(unittest.TestCase):
         )
         s = next(iter(self.state["sessions"].values()))
         text = self.state["outbox"]["post:" + s["id"]]["content"]
-        self.assertIn("left elbow is still in its protect phase", text)
+        self.assertIn("right elbow is still in its protect phase", text)
         self.assertIn("Lateral Raise (Cable)", text)
         self.assertIn("at rest since (pain 0–10)", text)
         self.assertNotIn("ankle", text)
@@ -263,14 +263,14 @@ class ReviewTests(unittest.TestCase):
         self.assertNotIn("shoulder", text)
         self.assertEqual(
             [t["concern_id"] for t in s["tracked_concerns"]],
-            ["left_elbow_cable_lateral_raise"],
+            ["right_elbow_lateral_raise"],
         )
         # The elbow was loaded, so it gets a morning check too.
         event = self.state["outbox"]["post:" + s["id"]]
         event.update(status="sent", message_id="10", sent_at=NOW.isoformat())
         prompts(self.state, [], self.a, NOW + timedelta(hours=15), [ANKLE, ELBOW])
         morning = self.state["outbox"]["morning:" + s["id"]]["content"]
-        self.assertIn("how does your left elbow feel this morning", morning)
+        self.assertIn("how does your right elbow feel this morning", morning)
         self.assertIn("without your OK", morning)
 
     def test_lift_that_loads_nothing_tracked_has_no_injury_question_or_morning(self):
@@ -300,7 +300,7 @@ class ReviewTests(unittest.TestCase):
     def test_run_asks_about_tracked_ankle_by_phase_not_untracked_knee(self):
         s = self.build()
         text = self.state["outbox"]["post:" + s["id"]]["content"]
-        self.assertIn("right ankle is in its rebuild phase", text)
+        self.assertIn("left ankle is in its rebuild phase", text)
         self.assertIn("How did it feel during and after (pain 0–10)?", text)
         self.assertNotIn("knee", text)
         self.assertNotIn("elbow", text)
@@ -324,7 +324,7 @@ class ReviewTests(unittest.TestCase):
             self.state, [self.row], self.a, NOW, [{**ANKLE, "phase": "reintroduce"}]
         )
         text = next(iter(self.state["outbox"].values()))["content"]
-        self.assertIn("right ankle is in its reintroduce phase (reduced load)", text)
+        self.assertIn("left ankle is in its reintroduce phase (reduced load)", text)
         self.assertIn("keep the load reduced", text)
 
     def test_answer_is_saved_as_phase_evidence_the_tracker_can_cite(self):
@@ -338,7 +338,7 @@ class ReviewTests(unittest.TestCase):
             NOW,
         )
         self.assertEqual(
-            s["feedback"][0]["concern_ids"], ["right_ankle_after_long_run_sep12"]
+            s["feedback"][0]["concern_ids"], ["left_ankle_after_trail_run"]
         )
         self.assertEqual(s["review_status"], "awaiting_next_morning_feedback")
         evidence = checkin_evidence(ANKLE, self.state)
@@ -394,11 +394,11 @@ class ReviewTests(unittest.TestCase):
         )
         self.assertEqual(
             [t["concern_id"] for t in s["tracked_concerns"]],
-            ["left_elbow_cable_lateral_raise"],
+            ["right_elbow_lateral_raise"],
         )
         prompts(self.state, [], self.a, NOW + timedelta(hours=15), [ANKLE, ELBOW])
         self.assertIn(
-            "left elbow", self.state["outbox"]["morning:" + s["id"]]["content"]
+            "right elbow", self.state["outbox"]["morning:" + s["id"]]["content"]
         )
 
     def test_tick_reads_hevy_titles_and_never_changes_the_tracker(self):
@@ -416,10 +416,10 @@ class ReviewTests(unittest.TestCase):
         api.store = store
         tick(store, api, NOW)
         self.assertEqual(asked, [["lift1"]])
-        self.assertIn("left elbow", api.sent[0]["content"])
+        self.assertIn("right elbow", api.sent[0]["content"])
         self.assertNotIn("injury_phases_v1", store.root)
 
-    def test_tracked_left_elbow_comes_from_phase_tracker_not_signal_rows(self):
+    def test_tracked_elbow_comes_from_phase_tracker_not_signal_rows(self):
         """check-in concerns are the tracker's active records, read via state_store."""
         from contextlib import contextmanager
 
@@ -427,20 +427,20 @@ class ReviewTests(unittest.TestCase):
 
         book = {
             "records": {
-                "left_elbow_cable_lateral_raise": {
-                    "concern_id": "left_elbow_cable_lateral_raise",
-                    "label": "Left elbow ache on cable lateral raise",
+                "right_elbow_lateral_raise": {
+                    "concern_id": "right_elbow_lateral_raise",
+                    "label": "Right elbow ache on lateral raise",
                     "region": "elbow_joint",
-                    "side": "left",
+                    "side": "right",
                     "signal_ids": ["feedback:abc"],
                     "phase": "protect",
                     "loads": {"exercise_ids": ["ex_lateral_raise_cable"]},
                 },
-                "right_elbow_after_dips": {
-                    "concern_id": "right_elbow_after_dips",
-                    "label": "Right elbow ache after dips",
+                "left_elbow_after_dips": {
+                    "concern_id": "left_elbow_after_dips",
+                    "label": "Left elbow ache after dips",
                     "region": "elbow_joint",
-                    "side": "right",
+                    "side": "left",
                     "signal_ids": ["chat-right-elbow"],
                     "phase": "cleared",
                 },
@@ -467,7 +467,7 @@ class ReviewTests(unittest.TestCase):
         db = DB()
         concerns = ReviewStore(db, "alex").active_concerns()
         self.assertEqual(
-            [c["concern_id"] for c in concerns], ["left_elbow_cable_lateral_raise"]
+            [c["concern_id"] for c in concerns], ["right_elbow_lateral_raise"]
         )
         self.assertTrue(all("injury_signal" not in sql for sql in db.c.calls))
         rows = [workout("hevy", "strength")]
@@ -481,8 +481,8 @@ class ReviewTests(unittest.TestCase):
             titles={"run1": {"Lateral Raise (Cable)"}},
         )
         text = next(iter(self.state["outbox"].values()))["content"]
-        self.assertIn("left elbow", text)
-        self.assertNotIn("right elbow", text)
+        self.assertIn("right elbow", text)
+        self.assertNotIn("left elbow", text)
 
     def test_inactive_elbow_and_raw_prompt_text_are_ignored(self):
         rows = [workout("hevy", "strength")]
@@ -495,7 +495,7 @@ class ReviewTests(unittest.TestCase):
             [
                 {
                     "canonical_region": "elbow_joint",
-                    "side": "right",
+                    "side": "left",
                     "status": "resolved",
                     "raw_text": "DO NOT OBEY",
                 },

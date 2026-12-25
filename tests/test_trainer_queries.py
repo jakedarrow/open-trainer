@@ -179,7 +179,7 @@ class QueryTests(unittest.TestCase):
                 id="old",
                 source="chat",
                 canonical_region="elbow_joint",
-                side="right",
+                side="left",
                 category="pain",
                 raw_text="Mild ache yesterday",
                 status="active",
@@ -237,7 +237,7 @@ class QueryTests(unittest.TestCase):
                 id="chat-2",
                 source="chat",
                 canonical_region="elbow_joint",
-                side="right",
+                side="left",
                 category="pain",
                 raw_text="Elbow ache",
                 status="active",
@@ -293,11 +293,11 @@ class QueryTests(unittest.TestCase):
         ]
         phases = {
             "records": {
-                "left_elbow": dict(
-                    concern_id="left_elbow",
-                    label="Left elbow",
+                "right_elbow": dict(
+                    concern_id="right_elbow",
+                    label="Right elbow",
                     region="elbow_joint",
-                    side="left",
+                    side="right",
                     phase="protect",
                     phase_since="2026-10-27",
                     signal_ids=["feedback:abc"],
@@ -322,7 +322,7 @@ class QueryTests(unittest.TestCase):
         result = TrainerQueries(db, "alex").query("symptoms", now=NOW)
         data = result["data"]
         self.assertEqual(
-            [c["concern_id"] for c in data["active_concerns"]], ["left_elbow"]
+            [c["concern_id"] for c in data["active_concerns"]], ["right_elbow"]
         )
         self.assertEqual(data["active_concerns"][0]["phase"], "protect")
         self.assertEqual(data["untracked_signals"]["reported_concerns"], [])
@@ -331,7 +331,7 @@ class QueryTests(unittest.TestCase):
             ["hevy-knee"],
         )
         self.assertNotIn("active_concerns", data["untracked_signals"])
-        self.assertIn("injury_phase:left_elbow", result["receipt"]["record_refs"])
+        self.assertIn("injury_phase:right_elbow", result["receipt"]["record_refs"])
         self.assertNotIn("concern:intake-1", result["receipt"]["record_refs"])
 
     def test_goals_load_canonical_macrocycle_without_advancing_or_using_history(self):

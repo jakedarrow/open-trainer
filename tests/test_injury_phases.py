@@ -253,11 +253,11 @@ class ActiveConcernTests(unittest.TestCase):
     def test_active_concerns_are_tracked_records_not_cleared(self):
         book = {
             "records": {
-                "left_elbow": {
-                    "concern_id": "left_elbow",
-                    "label": "Left elbow ache",
+                "right_elbow": {
+                    "concern_id": "right_elbow",
+                    "label": "Right elbow ache",
                     "region": "elbow_joint",
-                    "side": "left",
+                    "side": "right",
                     "signal_ids": ["feedback:abc"],
                     "phase": "protect",
                 },
@@ -272,10 +272,10 @@ class ActiveConcernTests(unittest.TestCase):
             }
         }
         active = active_concerns(book)
-        self.assertEqual([c["id"] for c in active], ["left_elbow"])
+        self.assertEqual([c["id"] for c in active], ["right_elbow"])
         self.assertEqual(
             {k: active[0][k] for k in ("canonical_region", "side", "status")},
-            {"canonical_region": "elbow_joint", "side": "left", "status": "active"},
+            {"canonical_region": "elbow_joint", "side": "right", "status": "active"},
         )
         self.assertEqual(active_concerns({}), [])
         self.assertEqual(active_concerns(None), [])
@@ -296,7 +296,7 @@ class InjuriesQueryTests(unittest.TestCase):
                 "canonical_region": "shoulder_glenohumeral",
                 "side": "right",
             },
-            {"id": "chat-elbow", "canonical_region": "elbow_joint", "side": "right"},
+            {"id": "chat-elbow", "canonical_region": "elbow_joint", "side": "left"},
         ]
         lifts = [
             {
@@ -390,9 +390,9 @@ class InjuriesQueryTests(unittest.TestCase):
 
 ANKLE_DAY0 = datetime(2026, 11, 28, 18, tzinfo=timezone.utc)
 ANKLE = {
-    "label": "Right ankle after long run",
+    "label": "Left ankle after long run",
     "region": "ankle_joint",
-    "side": "right",
+    "side": "left",
     "signal_ids": ["chat-ankle"],
     "loads": {"joint_stress_points": ["ankle_ligaments", "ankle_anterior"]},
     "phase": "rebuild",
@@ -402,13 +402,13 @@ TOLERATED = (1, 2, 3)  # run4's check-in never answered about the ankle
 
 
 def ankle_req(action, state, **extra):
-    record = records(state).get("right_ankle")
+    record = records(state).get("left_ankle")
     return validate(
         {
             "version": 1,
             "athlete_id": "alex",
             "action": action,
-            "concern_id": "right_ankle",
+            "concern_id": "left_ankle",
             "approval_source": "Chat: test",
             "reason": "test",
             "expected_hash": digest(record) if record else None,
@@ -419,7 +419,7 @@ def ankle_req(action, state, **extra):
     )
 
 
-def checkin(alias, kind, answered=("right_ankle",)):
+def checkin(alias, kind, answered=("left_ankle",)):
     return {
         "kind": kind,
         "aliases": [alias],
@@ -480,7 +480,7 @@ class RunEvidenceTests(unittest.TestCase):
         )
         self.assertEqual(result["phase"], "cleared")
         self.assertEqual(
-            records(updated)["right_ankle"]["clearance_basis"], "phase_criteria"
+            records(updated)["left_ankle"]["clearance_basis"], "phase_criteria"
         )
         evidence = updated["injury_phases_v1"]["history"][-1]["evidence"]
         self.assertEqual(
@@ -547,7 +547,7 @@ class RunEvidenceTests(unittest.TestCase):
                 f"no_checkin_answer_for_concern:workout:apple_health:run{n}",
                 str(e.exception),
             )
-        self.assertEqual(records(state)["right_ankle"]["phase"], "rebuild")
+        self.assertEqual(records(state)["left_ankle"]["phase"], "rebuild")
 
     def test_lift_pain_report_must_be_its_own_checkin_answer(self):
         """a lift, like a run, is paired only with its own check-in."""
@@ -629,8 +629,8 @@ class RunEvidenceTests(unittest.TestCase):
                 local_day="2026-11-30",
                 tracked_concerns=[
                     {
-                        "concern_id": "right_ankle",
-                        "part": "right ankle",
+                        "concern_id": "left_ankle",
+                        "part": "left ankle",
                         "phase": "rebuild",
                         "pain_limit": 3,
                         "loaded_exercises": ["ex_running_trail"],

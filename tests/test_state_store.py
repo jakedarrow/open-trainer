@@ -668,24 +668,24 @@ def rich_state():
         "agent_trainer_review_v1": {"handoffs": [{"n": 1}], "issues": {}},
         "injury_phases_v1": {
             "records": {
-                "left_elbow": {
-                    "concern_id": "left_elbow",
+                "right_elbow": {
+                    "concern_id": "right_elbow",
                     "phase": "protect",
                     "region": "elbow_joint",
-                    "side": "left",
+                    "side": "right",
                     "loads": [],
                 },
-                "right_ankle": {
-                    "concern_id": "right_ankle",
+                "left_ankle": {
+                    "concern_id": "left_ankle",
                     "phase": "cleared",
                     "region": "ankle_joint",
-                    "side": "right",
+                    "side": "left",
                 },
             },
             "history": [
-                {"concern_id": "right_ankle", "action": "advance", "at": "2026-11-01"},
-                {"concern_id": "left_elbow", "action": "start", "at": "2026-11-20"},
-                {"concern_id": "right_ankle", "action": "clear", "at": "2026-12-01"},
+                {"concern_id": "left_ankle", "action": "advance", "at": "2026-11-01"},
+                {"concern_id": "right_elbow", "action": "start", "at": "2026-11-20"},
+                {"concern_id": "left_ankle", "action": "clear", "at": "2026-12-01"},
             ],
         },
     }
@@ -826,14 +826,14 @@ class BackfillTests(PostgresCase):
             self.assertEqual(
                 c.fetchall(),
                 [
-                    (0, "right_ankle", "advance"),
-                    (1, "left_elbow", "start"),
-                    (2, "right_ankle", "clear"),
+                    (0, "left_ankle", "advance"),
+                    (1, "right_elbow", "start"),
+                    (2, "left_ankle", "clear"),
                 ],
             )
             c.execute("SELECT concern_id, phase FROM injury_concern ORDER BY 1")
             self.assertEqual(
-                c.fetchall(), [("left_elbow", "protect"), ("right_ankle", "cleared")]
+                c.fetchall(), [("right_elbow", "protect"), ("left_ankle", "cleared")]
             )
             c.execute(
                 "SELECT slot, program_key, approval_id FROM approved_program ORDER BY 1, 2"

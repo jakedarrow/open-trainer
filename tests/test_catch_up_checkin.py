@@ -73,7 +73,7 @@ class CatchUpTests(unittest.TestCase):
         text = api.sent[0]["content"]
         self.assertIn("- Mon Oct 26 run, 30 min\n- Sat Oct 24 run, 30 min", text)
         self.assertIn("How hard did Monday's run (Oct 26) feel (effort 0–10)?", text)
-        self.assertIn("Did your right ankle bother you", text)
+        self.assertIn("Did your left ankle bother you", text)
         self.assertNotIn("knee", text)
         self.assertIn("anything else happen", text)
         posts = [e for k, e in self.state["outbox"].items() if k.startswith("post:")]
@@ -87,7 +87,7 @@ class CatchUpTests(unittest.TestCase):
         )
         text = self.catch_up()["content"]
         # Only the tracked ankle the run loaded; the lift loaded nothing tracked.
-        self.assertIn("Did your right ankle bother you", text)
+        self.assertIn("Did your left ankle bother you", text)
         self.assertNotIn("knee", text)
         self.assertNotIn("shoulder", text)
 
