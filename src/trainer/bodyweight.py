@@ -7,6 +7,7 @@ This module records self-reported weights and reports the trend; it never change
 the plan, calories or training. Missing days are unknown, never zero or "no change".
 """
 
+import copy
 from datetime import date, datetime, time, timedelta, timezone
 import os
 import re
@@ -14,7 +15,7 @@ import statistics
 import unicodedata
 from zoneinfo import ZoneInfo
 
-from trainer.discord_checkins import STATE_KEY, identity, reconcile_event
+from trainer.discord_checkins import APP_SCOPE, STATE_KEY, identity, reconcile_event
 
 # Strict: weigh-in state only holds times this module wrote, plus Discord timestamps.
 from trainer.trainer_core import approved, aware_instant as instant, zone_at
@@ -567,11 +568,12 @@ def weight_records(c, athlete, today, first, state):
         day = date.fromisoformat(key)
         if first <= day <= today:
             other = records.get(day)
-            # An explicit Discord weigh-in wins; a same-day HealthKit value stays visible.
+            # An explicit manual weigh-in (Discord or OpenTrainer app) wins; a same-day HealthKit value stays visible.
+            source = entry.get("source") or "discord"
             records[day] = {
-                "source": "discord",
+                "source": source,
                 "weight_kg": entry["weight_kg"],
-                "evidence_ref": "weight:discord:" + entry["message_id"],
+                "evidence_ref": f"weight:{source}:" + entry["message_id"],
                 "recorded_at": entry.get("recorded_at"),
                 "value_entered": entry.get("value_entered"),
                 "unit_entered": entry.get("unit_entered"),
@@ -944,6 +946,8 @@ def deliver(
             attempted_at=now.isoformat(),
         )
         save(state)  # durable claim before the network write
+        if e["status"] == "expired":
+            continue
         try:
             message = api.send(e)
         except Exception as exc:  # noqa: BLE001 - any send error is kept as pending or uncertain, never lost
@@ -965,13 +969,17 @@ def deliver(
 class BodyweightStore:
     def __init__(self, db, athlete):
         self.db, self.athlete = db, athlete
+        self.loaded = None
 
     def load(self):
-        return StateStore(self.db, self.athlete).job_root(KEY)
+        root = StateStore(self.db, self.athlete).job_root(KEY)
+        self.loaded = copy.deepcopy(root.get(KEY))
+        return root
 
     def save(self, state):
-        # Only this key changes; approvals, reviews and goals are left intact.
-        StateStore(self.db, self.athlete).save(KEY, state)
+        # Only this key changes, and what others wrote to it since load is kept.
+        StateStore(self.db, self.athlete).save_merged(KEY, self.loaded, state)
+        self.loaded = copy.deepcopy(state)
 
 
 def tick(store, api, cfg, now=None, dry_run=False):
@@ -980,12 +988,18 @@ def tick(store, api, cfg, now=None, dry_run=False):
     now = now or datetime.now(UTC)
     root = store.load()
     review = root.get(STATE_KEY)
-    if not review:
+    if not review or review["channel_id"] == APP_SCOPE:
         return {"status": "not_initialized"}
     if review["channel_id"] != api.channel or review["user_id"] != api.user:
         raise ValueError("discord_scope_mismatch")
     # First enabled run starts at the review loop's cursor: old chat is never imported.
     state = root.get(KEY) or new_state(now, api.channel, api.user, review.get("cursor"))
+    if state["channel_id"] == APP_SCOPE:
+        state.update(
+            channel_id=str(api.channel),
+            user_id=str(api.user),
+            cursor=str(review.get("cursor") or "0"),
+        )
     if state["channel_id"] != api.channel or state["user_id"] != api.user:
         raise ValueError("discord_scope_mismatch")
     if getattr(api, "bot_id", None) is None:

@@ -8,12 +8,13 @@ local day, a durable claim before the send, reconciliation from Discord history
 after a failed send, and quiet hours.
 """
 
+import copy
 from datetime import datetime, time, timedelta, timezone
 import os
 from zoneinfo import ZoneInfo
 
 from trainer.bodyweight import _clock, deliver, prune
-from trainer.discord_checkins import STATE_KEY, identity
+from trainer.discord_checkins import APP_SCOPE, STATE_KEY, identity
 from trainer.state_store import StateStore
 from trainer.trainer_core import approved, aware_instant as instant, zone_at
 
@@ -151,11 +152,13 @@ def tick(store, api, cfg, now=None, dry_run=False):
     now = now or datetime.now(UTC)
     root = store.load()
     review = root.get(STATE_KEY)
-    if not review:
+    if not review or review["channel_id"] == APP_SCOPE:
         return {"status": "not_initialized"}
     if review["user_id"] != api.user:
         raise ValueError("discord_scope_mismatch")
     state = root.get(KEY) or new_state(now, api.user)
+    if state["user_id"] == APP_SCOPE:
+        state["user_id"] = api.user
     if state["user_id"] != api.user:
         raise ValueError("discord_scope_mismatch")
     zone = zone_at(approved(root), now)
@@ -236,10 +239,14 @@ def tick(store, api, cfg, now=None, dry_run=False):
 class ReminderStore:
     def __init__(self, db, athlete):
         self.db, self.athlete = db, athlete
+        self.loaded = None
 
     def load(self):
-        return StateStore(self.db, self.athlete).job_root(KEY)
+        root = StateStore(self.db, self.athlete).job_root(KEY)
+        self.loaded = copy.deepcopy(root.get(KEY))
+        return root
 
     def save(self, state):
-        # Only this key changes; other bot state is left intact.
-        StateStore(self.db, self.athlete).save(KEY, state)
+        # Only this key changes, and what others wrote to it since load is kept.
+        StateStore(self.db, self.athlete).save_merged(KEY, self.loaded, state)
+        self.loaded = copy.deepcopy(state)

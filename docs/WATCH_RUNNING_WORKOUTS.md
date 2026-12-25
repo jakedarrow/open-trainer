@@ -38,11 +38,18 @@ Only the final interval may set `recovery_seconds` to 0, and only with
 `repetitions` 1: that last jog then runs straight into the cool-down walk instead
 of a separate 1-minute walk step (one fewer Watch alert). Every other interval
 keeps a positive recovery walk.
-An interval may add optional `work_pace_limit` with integer
-`fastest_seconds_per_mile` and `slowest_seconds_per_mile` (240 <= fastest <
-slowest <= 1800). The phone turns it into a WorkoutKit current-speed alert on
-that interval's jog steps only; walking steps never carry an alert. Coaching sets
-it explicitly per run; the app never invents a pace.
+An interval may add optional `work_pace_limit` (legacy current-pace range) or the general `work_alert` / `recovery_alert` fields (and workouts may also set `warmup_alert`, `cooldown_alert`, `location` of `"outdoor"` or `"indoor"`, or a `pacer` target with `distance_meters` and `target_seconds` for Apple Watch Pacer mode). Supported Apple Watch running alert types:
+
+- `pace_range`: `fastest_seconds_per_mile`, `slowest_seconds_per_mile` (`240 <= fastest < slowest <= 1800`), optional `metric` (`"current"` or `"average"`)
+- `pace_threshold`: `seconds_per_mile` (`240..1800`), optional `metric` (`"current"` or `"average"`)
+- `heart_rate_zone`: `zone` (`1..5`)
+- `heart_rate_range`: `min_bpm`, `max_bpm` (`40 <= min < max <= 240`)
+- `power_range` (outdoor only): `min_watts`, `max_watts` (`50 <= min < max <= 1000`), optional `metric` (`"current"` or `"average"`)
+- `power_threshold` (outdoor only): `watts` (`50..1000`), optional `metric` (`"current"` or `"average"`)
+- `cadence_range` (outdoor only): `min_spm`, `max_spm` (`100 <= min < max <= 250`)
+- `cadence_threshold` (outdoor only): `spm` (`100..250`)
+
+Coaching sets alerts explicitly per run; the app never invents a target for an approved session.
 
 ## Phone behavior
 
