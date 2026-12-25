@@ -12,7 +12,7 @@ from unittest.mock import patch
 from tests.test_state_store import PostgresCase
 from trainer import bodyweight, food_log_reminder, mobile_api, nutrition
 from trainer import post_workout_review, state_store
-from trainer.state_store import merge_changes
+from trainer.state_store import StateStore, merge_changes
 
 NOW = datetime(2026, 12, 21, 18, 0, tzinfo=timezone.utc)
 DAY = "2026-12-21"
@@ -400,6 +400,155 @@ class AppJobStoreTests(PostgresCase):
         )
         self.assertEqual(saved["outbox"]["post:s1"]["status"], "expired")
         self.assertEqual(saved["cursor"], "7")
+
+
+def _session(sid, kind, hours_ago):
+    return {
+        "id": sid,
+        "kind": kind,
+        "local_day": DAY,
+        "end_time": (NOW - timedelta(hours=hours_ago)).isoformat(),
+        "timezone": "UTC",
+        "duration_min": 30,
+        "aliases": [f"apple_health:{sid}"],
+        "review_status": "awaiting_feedback",
+        "feedback": [],
+    }
+
+
+def _post(sid):
+    return {
+        "status": "pending",
+        "kind": "post",
+        "phase": "post",
+        "session_id": sid,
+        "proactive": True,
+        "content": "How did it go?",
+    }
+
+
+class CatchUpAnsweredInAppTests(PostgresCase):
+    """Two waiting check-ins combined into one catch-up, answered in the app."""
+
+    INITIAL = {
+        "post_workout_review_v1": {
+            **post_workout_review.new_state(NOW - timedelta(days=3), "u1", "c1", "5"),
+            "sessions": {
+                "s1": _session("s1", "run", 2),
+                "s2": _session("s2", "lift", 1),
+            },
+            "outbox": {"post:s1": _post("s1"), "post:s2": _post("s2")},
+        },
+    }
+
+    def setUp(self):
+        super().setUp()
+        with self.admin.cursor() as c:
+            c.execute(f"SET search_path={self.schema}")
+            c.execute(
+                "ALTER TABLE athlete ADD COLUMN name TEXT, ADD COLUMN home_tz TEXT, "
+                "ADD COLUMN current_tz TEXT, ADD COLUMN unit_pref TEXT"
+            )
+            c.execute("UPDATE athlete SET home_tz='UTC'")
+        settings = patch("trainer.settings.get", return_value=None)
+        settings.start()
+        self.addCleanup(settings.stop)
+
+    def reply(self, sid):
+        mobile_api.record_checkin_reply(
+            self.db,
+            "t",
+            json.dumps(
+                {
+                    "client_id": f"reply-{sid}-01",
+                    "session_id": sid,
+                    "phase": "post",
+                    "effort_0_10": 6,
+                }
+            ).encode(),
+            now=NOW,
+        )
+
+    def job(self):
+        store = post_workout_review.ReviewStore(self.db, "t")
+        return store, store.load()[post_workout_review.STATE_KEY]
+
+    def combine(self):
+        store, state = self.job()
+        key = post_workout_review.combine_catch_up(state, NOW)
+        store.save(state)
+        return key
+
+    def deliver(self):
+        store, state = self.job()
+        post_workout_review.combine_catch_up(state, NOW)
+        store.save(state)
+        api = SendDuring(lambda: None)
+        post_workout_review.deliver(state, api, store, NOW, "UTC")
+        return api.sent
+
+    def review(self):
+        return StateStore(self.db, "t").state()[post_workout_review.STATE_KEY]
+
+    def discord_reply(self, parent):
+        store, state = self.job()
+        message = {
+            "id": "777",
+            "author": {"id": "u1"},
+            "content": "Effort 5, felt fine",
+            "message_reference": {"message_id": parent},
+        }
+        post_workout_review.consume_replies(state, [message], NOW)
+        store.save(state)
+
+    def feedback_ids(self, sid):
+        return [f["message_id"] for f in self.review()["sessions"][sid]["feedback"]]
+
+    def test_both_answered_in_app_sends_nothing(self):
+        key = self.combine()
+        self.reply("s1")
+        self.reply("s2")
+        self.assertEqual(self.deliver(), [])
+        self.assertEqual(self.review()["outbox"][key]["status"], "expired")
+
+    def test_one_answered_in_app_asks_only_about_the_other(self):
+        key = self.combine()
+        self.reply("s1")
+        sent = self.deliver()
+        self.assertEqual([e["session_id"] for e in sent], ["s2"])
+        self.assertNotIn("covers", sent[0])
+        outbox = self.review()["outbox"]
+        self.assertEqual(outbox[key]["status"], "expired")
+        self.assertEqual(outbox["post:s2"]["status"], "sent")
+
+    def test_app_answer_during_the_combining_tick_sends_no_catch_up(self):
+        store, state = self.job()
+        self.reply("s1")
+        key = post_workout_review.combine_catch_up(state, NOW)
+        self.assertIsNotNone(key)
+        store.save(state)
+        api = SendDuring(lambda: None)
+        post_workout_review.deliver(state, api, store, NOW, "UTC")
+        self.assertEqual(api.sent, [])
+        self.assertEqual(self.review()["outbox"][key]["status"], "expired")
+        self.assertEqual([e["session_id"] for e in self.deliver()], ["s2"])
+
+    def test_discord_reply_to_a_sent_catch_up_skips_a_workout_answered_in_app(self):
+        self.combine()
+        self.assertEqual(len(self.deliver()), 1)
+        self.reply("s1")
+        self.discord_reply("9001")
+        self.assertEqual(self.feedback_ids("s1"), ["app:reply-s1-01"])
+        self.assertEqual(self.feedback_ids("s2"), ["777"])
+
+    def test_discord_reply_to_a_sent_post_prompt_answered_in_app_is_not_saved(self):
+        store, state = self.job()
+        state["outbox"]["post:s1"].update(status="sent", message_id="8001")
+        store.save(state)
+        self.reply("s1")
+        self.discord_reply("8001")
+        self.assertEqual(self.feedback_ids("s1"), ["app:reply-s1-01"])
+        self.assertIn("777", self.review()["processed_replies"])
 
 
 class TableAppJobStoreTests(AppJobStoreTests):

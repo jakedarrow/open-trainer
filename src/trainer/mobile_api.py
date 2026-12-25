@@ -884,15 +884,14 @@ def record_checkin_reply(db, athlete, body, now=None):
         else:
             session["review_status"] = "ready_for_coach_review"
 
-        for prefix in (
+        post_workout_review.answer_in_app(
+            state,
+            sid,
             ("post:", "morning:")
             if (phase == "morning" or late_morning)
-            else ("post:",)
-        ):
-            event = state["outbox"].get(prefix + sid)
-            if event and event.get("status") == "pending":
-                event["status"] = "expired"
-                event["answered_in_app"] = reply_key
+            else ("post:",),
+            reply_key,
+        )
 
         state["processed_replies"][reply_key] = sid
         root[post_workout_review.STATE_KEY] = state
@@ -1540,11 +1539,12 @@ def _record_lift_workout_in_tx(bound_db, athlete, parsed, now):
                     if late_morning:
                         target_session["morning_combined_with_post"] = True
 
-                    for prefix in ("post:", "morning:") if late_morning else ("post:",):
-                        event = state["outbox"].get(prefix + target_sid)
-                        if event and event.get("status") == "pending":
-                            event["status"] = "expired"
-                            event["answered_in_app"] = reply_key
+                    post_workout_review.answer_in_app(
+                        state,
+                        target_sid,
+                        ("post:", "morning:") if late_morning else ("post:",),
+                        reply_key,
+                    )
 
                     state["processed_replies"][reply_key] = target_sid
                     checkin_recorded = True

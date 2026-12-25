@@ -700,6 +700,9 @@ def consume_replies(state, messages, now):
             continue
         sid = target["session_id"]
         session = state["sessions"][sid]
+        if target["phase"] == "post" and answered_in_app(session):
+            state["processed_replies"][mid] = sid
+            continue
         bare_effort = target[
             "phase"
         ] == "post" and "What was your overall effort, from 0–10?" in target.get(
@@ -915,6 +918,37 @@ def combine_catch_up(state, now, gaps=()):
     return key
 
 
+def answered_in_app(session):
+    """The athlete already answered this workout's check-in in the phone app."""
+    return any(f.get("source") == "ios_app" for f in session.get("feedback") or ())
+
+
+def release_catch_up(state, key, reply_key):
+    """Drop an unsent catch-up the app answered; its other workouts are asked again."""
+    catch_up = state["outbox"][key]
+    catch_up.update(status="expired", answered_in_app=reply_key)
+    for sid in catch_up.get("covers") or ():
+        post = state["outbox"].get("post:" + sid)
+        if post and post.get("status") == "combined":
+            post["status"] = "pending"
+            post.pop("combined_into", None)
+
+
+def answer_in_app(state, sid, prefixes, reply_key):
+    """Stop Discord asking about a check-in the athlete answered in the app."""
+    for prefix in prefixes:
+        event = state["outbox"].get(prefix + sid)
+        if event and event.get("status") in ("pending", "combined"):
+            event.update(status="expired", answered_in_app=reply_key)
+    for key, event in list(state["outbox"].items()):
+        if (
+            key.startswith("catchup:")
+            and event.get("status") == "pending"
+            and sid in (event.get("covers") or ())
+        ):
+            release_catch_up(state, key, reply_key)
+
+
 def catch_up_efforts(text, sessions, newest):
     """Labelled effort per workout: a clause naming one workout's day goes to it, others to the newest.
 
@@ -952,8 +986,13 @@ def catch_up_reply(state, target, msg, now):
     mid = str(msg["id"])
     newest = state["sessions"][target["session_id"]]
     sessions = [
-        state["sessions"][x] for x in target["covers"] if x in state["sessions"]
+        state["sessions"][x]
+        for x in target["covers"]
+        if x in state["sessions"] and not answered_in_app(state["sessions"][x])
     ]
+    if not sessions:
+        state["processed_replies"][mid] = newest["id"]
+        return
     # Unlabelled effort goes to the workout the check-in asked about; older
     # catch-ups asked about the newest.
     asked = state["sessions"].get(target.get("effort_asked_for", newest["id"]))
@@ -1060,7 +1099,7 @@ def quiet(state, zone, now):
 def deliver(state, api, store, now, zone):
     sent = 0
     unresolved = 0
-    for e in state["outbox"].values():
+    for key, e in state["outbox"].items():
         if e["status"] in ("sent", "combined"):
             continue
         # Stale unanswered prompts should never be delivered days later after an outage.
@@ -1132,6 +1171,19 @@ def deliver(state, api, store, now, zone):
         )
         store.save(state)
         if e["status"] == "expired":
+            continue
+        answered = next(
+            (
+                post["answered_in_app"]
+                for x in e.get("covers") or ()
+                if (post := state["outbox"].get("post:" + x))
+                and post.get("answered_in_app")
+            ),
+            None,
+        )
+        if answered:
+            release_catch_up(state, key, answered)
+            store.save(state)
             continue
         try:
             message = api.send(e)

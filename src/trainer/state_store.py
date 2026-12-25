@@ -750,8 +750,8 @@ def merge_changes(base, current, value):
     what is committed. Dicts merge key by key and lists keep `value` plus the
     items others added. Where both changed the same item, `value` wins, except
     that a deletion never wins over a change, and an outbox entry the app
-    answered (expired with `answered_in_app`) wins over a `value` still pending
-    or attempted. That entry is also updated in `value` itself, so the job sees
+    answered (expired with `answered_in_app`) wins over a `value` still pending,
+    attempted or combined. That entry is also updated in `value` itself, so the job sees
     it was answered and doesn't send it; an entry already sent stays sent.
     """
     if value == base:
@@ -762,7 +762,7 @@ def merge_changes(base, current, value):
         if (
             current.get("status") == "expired"
             and current.get("answered_in_app")
-            and value.get("status") in ("pending", "attempted")
+            and value.get("status") in ("pending", "attempted", "combined")
         ):
             value.update(status="expired", answered_in_app=current["answered_in_app"])
         base = base if isinstance(base, dict) else {}
