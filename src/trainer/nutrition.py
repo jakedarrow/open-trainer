@@ -590,14 +590,17 @@ def log_items(c, athlete, spec):
         "SELECT count(*) AS n FROM food_log WHERE athlete_id=%s AND discord_message_id=%s",
         (athlete, entry["discord_message_id"]),
     )
+    app_note = entry["discord_message_id"].startswith(APP_NOTE_PREFIX)
     if c.fetchone()["n"]:
+        if app_note:
+            _mark_app_note_parsed(c, athlete, entry)
         return {
             "status": "already_logged",
             "discord_message_id": entry["discord_message_id"],
         }
     resolved = _resolve_items(c, athlete, entry["items"])
-    if entry["discord_message_id"].startswith(APP_NOTE_PREFIX):
-        _mark_app_note_parsed(c, athlete, entry)
+    if app_note and not _mark_app_note_parsed(c, athlete, entry):
+        raise NutritionError(f"app_note_not_found:{entry['discord_message_id']}")
     saved = []
     for index, row in enumerate(resolved):
         c.execute(
@@ -630,7 +633,10 @@ def log_items(c, athlete, spec):
 
 
 def _mark_app_note_parsed(c, athlete, entry):
-    """Mark the app note being logged as parsed, in the caller's transaction."""
+    """Mark the app note being logged as parsed, in the caller's transaction.
+
+    False when there is no such note.
+    """
     from trainer import state_store
     from trainer.food_log_reminder import KEY
 
@@ -646,9 +652,11 @@ def _mark_app_note_parsed(c, athlete, entry):
         None,
     )
     if note is None:
-        raise NutritionError(f"app_note_not_found:{entry['discord_message_id']}")
-    note["status"] = "parsed"
-    state_store.save_key(c, athlete, KEY, reminder, NutritionError)
+        return False
+    if note.get("status") != "parsed":
+        note["status"] = "parsed"
+        state_store.save_key(c, athlete, KEY, reminder, NutritionError)
+    return True
 
 
 def correct_log(c, athlete, spec, now):

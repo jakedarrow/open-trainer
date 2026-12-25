@@ -37,6 +37,7 @@ from trainer.trainer_core import (
     aware_instant,
     is_lift_source,
     kind as workout_kind,
+    overlaps,
     workout_effort,
 )
 
@@ -1797,17 +1798,19 @@ def read_runs_history(db, athlete, limit=20):
                       duration_min, distance_meters, avg_heart_rate_bpm,
                       effort_score_user, effort_score_estimated, notes
                FROM workout
-               WHERE athlete_id=%s
+               WHERE athlete_id=%s AND lower(workout_type) IN ('running', 'run')
                ORDER BY start_time DESC
                LIMIT %s""",
             (athlete, limit_val * 3),
         )
-        rows = [dict(r) for r in cur.fetchall()]
+        rows = [{**r, "kind": "run"} for r in cur.fetchall()]
 
     runs = []
+    kept = []
     for r in rows:
-        if workout_kind(r) != "run":
+        if any(overlaps(r, k) for k in kept):
             continue
+        kept.append(r)
         start_dt = aware_instant(r["start_time"])
         end_dt = aware_instant(r["end_time"])
         dur = round(float(r.get("duration_min") or 0.0), 1)

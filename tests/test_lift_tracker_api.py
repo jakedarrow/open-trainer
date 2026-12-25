@@ -224,6 +224,12 @@ class LiftFakeCursor:
                 rows = rows[:limit]
             elif "limit" in q:
                 limit = int(params[-1])
+                if "lower(workout_type) in ('running', 'run')" in q:
+                    rows = [
+                        r
+                        for r in rows
+                        if r["workout_type"].lower() in ("running", "run")
+                    ]
                 rows.sort(key=lambda r: r["start_time"], reverse=True)
                 rows = rows[:limit]
             self._rows = rows

@@ -7,6 +7,7 @@ This module records self-reported weights and reports the trend; it never change
 the plan, calories or training. Missing days are unknown, never zero or "no change".
 """
 
+import copy
 from datetime import date, datetime, time, timedelta, timezone
 import os
 import re
@@ -966,13 +967,17 @@ def deliver(
 class BodyweightStore:
     def __init__(self, db, athlete):
         self.db, self.athlete = db, athlete
+        self.loaded = None
 
     def load(self):
-        return StateStore(self.db, self.athlete).job_root(KEY)
+        root = StateStore(self.db, self.athlete).job_root(KEY)
+        self.loaded = copy.deepcopy(root.get(KEY))
+        return root
 
     def save(self, state):
-        # Only this key changes; approvals, reviews and goals are left intact.
-        StateStore(self.db, self.athlete).save(KEY, state)
+        # Only this key changes, and what others wrote to it since load is kept.
+        StateStore(self.db, self.athlete).save_merged(KEY, self.loaded, state)
+        self.loaded = copy.deepcopy(state)
 
 
 def tick(store, api, cfg, now=None, dry_run=False):

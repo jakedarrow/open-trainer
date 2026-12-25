@@ -8,6 +8,7 @@ local day, a durable claim before the send, reconciliation from Discord history
 after a failed send, and quiet hours.
 """
 
+import copy
 from datetime import datetime, time, timedelta, timezone
 import os
 from zoneinfo import ZoneInfo
@@ -238,10 +239,14 @@ def tick(store, api, cfg, now=None, dry_run=False):
 class ReminderStore:
     def __init__(self, db, athlete):
         self.db, self.athlete = db, athlete
+        self.loaded = None
 
     def load(self):
-        return StateStore(self.db, self.athlete).job_root(KEY)
+        root = StateStore(self.db, self.athlete).job_root(KEY)
+        self.loaded = copy.deepcopy(root.get(KEY))
+        return root
 
     def save(self, state):
-        # Only this key changes; other bot state is left intact.
-        StateStore(self.db, self.athlete).save(KEY, state)
+        # Only this key changes, and what others wrote to it since load is kept.
+        StateStore(self.db, self.athlete).save_merged(KEY, self.loaded, state)
+        self.loaded = copy.deepcopy(state)
