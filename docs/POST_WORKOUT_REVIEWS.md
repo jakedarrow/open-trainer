@@ -174,6 +174,41 @@ writes nothing. `--commit` saves the listed messages as feedback
 messages. Review the dry-run list with the athlete before committing. Messages newer
 than the worker's cursor are left to the live worker.
 
+## Dealing with replies
+
+Every saved reply stays open until a coaching session closes it.
+
+```
+trainer replies list
+trainer replies close ID [ID ...] --outcome nothing_needed
+trainer replies close ID --outcome plan_changed --note "Swapped dips for push-ups"
+trainer replies reopen ID
+```
+
+`list` is read-only: open replies, newest first (20 unless `--limit` says more; `open` is
+the full count), with the workouts each was saved on. Parked notes the worker could not
+place on a workout are included with `unassigned_reason`, except while its question is
+still open.
+
+| Outcome | Use it when |
+|---|---|
+| `nothing_needed` | Read it; no action follows. |
+| `plan_changed` | It led to an approved change to the plan. |
+| `concern_proposed` | The athlete was asked about tracking it, and answered. |
+| `added_to_backlog` | It asks for a change to the trainer, now written down where those are kept. |
+
+`--note` says what was decided. It is required unless nothing was needed and the reply
+mentions no new pain. Closing saves `handled` on the reply and nothing else: no plan or
+concern changes and no Discord message is sent. A later reply to the same workout is open
+again. If the check-in job is running, `close` fails with `already_running`; try again.
+
+`possible_pain` lists phrases that may be pain (`src/trainer/pain_mentions.py`), each
+`tracked` (an active concern covers it), `untracked` (none does; `cleared_concern_ids`
+names cleared concerns in the same place) or `unclear` (no body part named). It leans
+towards asking, and it can miss things, so read the text. It never creates, changes or
+clears a concern; that takes the athlete's agreement and `trainer injury`
+([INJURY_PHASES](INJURY_PHASES.md)).
+
 ## Durable storage and delivery
 
 Existing `bot_state.state.post_workout_review_v1` stores configuration, sessions,

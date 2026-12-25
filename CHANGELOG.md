@@ -2,6 +2,15 @@
 
 All notable changes to Open Trainer are documented here.
 
+## Unreleased
+
+- `trainer replies` lists check-in replies nobody has dealt with and closes each with
+  an outcome. It points out possible pain that no tracked concern covers, as a
+  question for the athlete; nothing is tracked automatically.
+- `trainer query feedback` and `symptoms` stop returning an old reply once it is
+  closed. New fields: `open_replies`, `handled`, and `review_status: reviewed`.
+- No database migrations.
+
 ## v0.1.3 — Lifts matched by routine, clearer weights
 
 - `trainer query adherence` matches a lift to the routine it names, so swapped,

@@ -70,6 +70,7 @@ trainer selfcheck
 | `trainer environment` | Record available training locations, equipment, and constraints |
 | `trainer injury` | Track and update injury phases |
 | `trainer food` | Manage the portion library and food log |
+| `trainer replies` | List check-in replies nobody has dealt with, and close them with an outcome |
 | `trainer discord` | Search Discord channel history and attach confirmed missed replies |
 | `trainer sync-alerts` | Preview, enable, disable, or pause source-sync alerts |
 | `trainer import-feedback` | Backfill unthreaded plain Discord messages as workout feedback |

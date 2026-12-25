@@ -55,8 +55,9 @@ confirmed constraints ([EXERCISE_SELECTION.md](EXERCISE_SELECTION.md)), or check
 planned sessions against them. It is a filter, not a prescription; active injury phases add exclusions/cautions. `injuries` reports evidence-gated phases ([INJURY_PHASES.md](INJURY_PHASES.md)), what each next step still needs, the active concern IDs, and `untracked_signals` (recorded rows no tracked concern cites: proposals, not active concerns). `symptoms` returns the tracker's `active_concerns`, phase-cleared records as `cleared_concerns`, and uncovered rows under `untracked_signals`. `steps` calls the shared completed-local-day
 calculation, showing coverage and excluding partial today/null days. Recorded
 zeroes are distinct from missing values. No automatic goal progression occurs.
-`feedback` also retains older unresolved conversations, explicitly noted in its
-window metadata. Each run or lift there has an `effort` (null when there is none):
+`feedback` also retains older conversations with a reply nobody has closed, explicitly
+noted in its window metadata. `open_replies` counts them, and a closed reply has `handled`
+([Dealing with replies](POST_WORKOUT_REVIEWS.md#dealing-with-replies)). Each run or lift there has an `effort` (null when there is none):
 `value` and `source` (`watch_rating` is the athlete's own Watch rating, `apple_estimate`
 Apple's estimate, `athlete_reply` their check-in answer, preferred in that order) plus
 all three values, so Apple's score and a reply are both visible. `plan` returns only the current explicit approval. Symptoms
@@ -66,8 +67,8 @@ source ID/date/status. Under `untracked_signals`, reported statements are `repor
 imported workout-note flags are `unconfirmed_source_notes`, not confirmed symptoms. `recent_self_reports` shows
 exact workout replies alongside historical concerns; no record is deleted or
 automatically cleared, and no blanket training hold is inferred from row status.
-Its feedback window also includes older unresolved conversations, explicitly
-marked in the result.
+Its feedback window also includes older conversations with an open reply,
+explicitly marked in the result.
 
 `goals` includes `macrocycle_plan`, the single canonical long-term coaching plan
 in `bot_state.state.athlete_goals_v1`. It contains its stable plan ID, revision,
