@@ -521,6 +521,21 @@ class CatchUpAnsweredInAppTests(PostgresCase):
         self.assertEqual(outbox[key]["status"], "expired")
         self.assertEqual(outbox["post:s2"]["status"], "sent")
 
+    def test_rebuilt_catch_up_answered_in_app_asks_the_rest_exactly_once(self):
+        first = self.combine()
+        store, state = self.job()
+        state["sessions"]["s3"] = _session("s3", "run", 0.5)
+        state["outbox"]["post:s3"] = _post("s3")
+        store.save(state)
+        rebuilt = self.combine()
+        self.assertNotEqual(rebuilt, first)
+        self.reply("s3")
+        sent = self.deliver() + self.deliver()
+        self.assertEqual([sorted(e.get("covers") or ()) for e in sent], [["s1", "s2"]])
+        outbox = self.review()["outbox"]
+        self.assertEqual(outbox[first]["status"], "sent")
+        self.assertEqual(outbox[rebuilt]["status"], "expired")
+
     def test_app_answer_during_the_combining_tick_sends_no_catch_up(self):
         store, state = self.job()
         self.reply("s1")

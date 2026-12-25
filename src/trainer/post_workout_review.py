@@ -828,7 +828,9 @@ def combine_catch_up(state, now, gaps=()):
     Combined entries stay in the outbox with status 'combined' so they are never
     re-queued; the catch-up entry carries the newest session as its session_id
     and every covered session in 'covers'. An unsent catch-up is rebuilt when
-    more workouts arrive before it goes out.
+    more workouts arrive before it goes out, and a combined one is reopened when
+    its workouts wait together again. When the catch-up for these workouts was
+    already sent or dropped, each is asked on its own instead.
     """
     outbox = state["outbox"]
     waiting = [
@@ -861,6 +863,12 @@ def combine_catch_up(state, now, gaps=()):
     )
     newest = sessions[0]
     key = "catchup:" + identity("|".join(sorted(sids)))
+    existing = outbox.get(key)
+    if existing and existing["status"] == "combined":
+        existing["status"] = "pending"
+        existing.pop("combined_into", None)
+    elif existing and existing["status"] != "pending":
+        return None
     shown = "\n".join(
         "- "
         + catch_up_label(s)
