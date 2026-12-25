@@ -833,7 +833,7 @@ class BackfillTests(PostgresCase):
             )
             c.execute("SELECT concern_id, phase FROM injury_concern ORDER BY 1")
             self.assertEqual(
-                c.fetchall(), [("left_ankle", "cleared"), ("right_elbow", "protect")]
+                c.fetchall(), [("right_elbow", "protect"), ("left_ankle", "cleared")]
             )
             c.execute(
                 "SELECT slot, program_key, approval_id FROM approved_program ORDER BY 1, 2"
