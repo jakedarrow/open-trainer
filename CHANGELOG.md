@@ -2,12 +2,15 @@
 
 All notable changes to Open Trainer are documented here.
 
-## Unreleased
+## v0.1.6 — Emergency symptoms get a real answer
 
 - A check-in reply that describes an emergency or serious injury (chest pain, fainting,
   a joint that can't take weight) now gets an answer that says to stop and get seen,
   even in quiet hours, instead of the usual acknowledgement. `trainer replies list` shows
   it first as `urgent`.
+- Check-ins and workout notes sent from the app get the same answer in the response, as
+  `urgent`. Showing it needs an app update.
+- No database migrations.
 
 ## v0.1.5 — iPhone app API and metrics
 
