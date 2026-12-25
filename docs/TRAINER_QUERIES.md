@@ -35,6 +35,7 @@ python scripts/trainer.py symptoms
 python scripts/trainer.py injuries
 python scripts/trainer.py feedback --days 3 --limit 3
 python scripts/trainer.py runs --days 14
+python scripts/trainer.py metrics --days 90 --baseline trained --mode current
 python scripts/trainer.py health --external
 python scripts/trainer.py handoff
 python scripts/trainer.py handoff --history 5
@@ -213,6 +214,17 @@ estimate faster than the limit is a note (`possibly_exceeded`), never a harder
 verdict, because extra jogging in the walks gives the same numbers. `coverage`
 counts runs, matches, HR/distance presence and verdicts. No readiness score and
 no plan change; unknown is missing data, not an easy run.
+
+`metrics` (src/trainer/metrics_overview.py) returns the same version-1 report as the
+app's `GET /v1/metrics/overview`: strength spider and balance ratios, strength
+percentiles and DOTS (`--baseline general_pop`, `trained` or `openpowerlifting`;
+`--mode current` or `peak`), training load and ACWR, aerobic efficiency, recovery
+and body/nutrition series. Without a birthday, sex or bodyweight the percentiles
+are hidden (`status: missing_profile`, with `missing_fields`), never guessed. The
+General Pop and Trained curves are hand-set estimates (`kind: estimate`), not
+published norms; each source and its `kind` is listed under `benchmarks.attributions`
+(generated into src/trainer/data/benchmarks_v1.json by
+scripts/build_openpowerlifting_quantiles.py).
 
 `health` reads database import/upload status. --external also reads bounded
 GitHub metadata/public service liveness; no dispatch, imports, or messages.
