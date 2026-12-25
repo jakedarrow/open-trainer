@@ -10,6 +10,7 @@ from trainer import migrate, settings
 from trainer.db import Database
 from trainer import job_heartbeat
 from trainer.post_workout_review import (
+    APP_SCOPE,
     DiscordAPI,
     ReviewStore,
     STATE_KEY,
@@ -70,15 +71,25 @@ def main():
                 athlete_user,
             )
             if args.initialize:
-                if STATE_KEY in store.load():
+                existing = store.load().get(STATE_KEY)
+                if existing and existing.get("channel_id") != APP_SCOPE:
                     raise ValueError("already_initialized")
                 api.check()
                 latest = api.request(
                     "GET", f"/channels/{api.channel}/messages", params={"limit": 1}
                 )
                 cursor = latest[0]["id"] if latest else "0"
+                if existing:
+                    existing.update(
+                        user_id=str(api.user),
+                        channel_id=str(api.channel),
+                        cursor=cursor,
+                    )
                 store.save(
-                    new_state(datetime.now(timezone.utc), api.user, api.channel, cursor)
+                    existing
+                    or new_state(
+                        datetime.now(timezone.utc), api.user, api.channel, cursor
+                    )
                 )
                 print(
                     json.dumps(
