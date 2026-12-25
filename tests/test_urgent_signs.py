@@ -71,12 +71,33 @@ class SignTests(unittest.TestCase):
             with self.subTest(text):
                 self.assertIsNone(urgent_signs(text))
 
-    def test_messages_fit_discord_and_say_to_stop(self):
+    def test_messages_read_as_sentences(self):
+        def message(text):
+            return urgent_message(urgent_signs(text))
+
+        self.assertEqual(
+            message("Chest pain during squats"),
+            "Stop there for today. Chest pain or pressure isn't something to train"
+            " through. If it's still going, call 911. If it's passed, talk to a doctor"
+            " before the next session.",
+        )
+        self.assertIn(
+            "Chest pain or pressure and trouble breathing aren't something",
+            message("Chest pain and I can't breathe"),
+        )
+        self.assertIn("Possible stroke signs aren't", message("My speech was slurred"))
         for level in LEVELS:
             text = urgent_message({"level": level, "signs": ["a sign"]})
-            self.assertTrue(text.startswith("Stop"))
-            self.assertIn("doctor", text)
-            self.assertLess(len(text), 900)
+            self.assertNotIn("{", text)
+
+    def test_missing_apostrophe_still_counts(self):
+        for text, level in (
+            ("cant breathe", "emergency"),
+            ("couldnt catch my breath", "emergency"),
+            ("cant put weight on my ankle", "today"),
+        ):
+            with self.subTest(text):
+                self.assertEqual(urgent_signs(text)["level"], level)
 
 
 class ReplyTests(RoutingFixture, unittest.TestCase):
@@ -180,7 +201,7 @@ class DeliveryTests(unittest.TestCase):
             m.setdefault("timestamp", (NOW + timedelta(minutes=5)).isoformat())
         tick(store, api, NOW + timedelta(minutes=10))
         replies = [e["content"] for e in api.sent if not e.get("proactive")]
-        self.assertTrue(replies[0].startswith("Stop training."))
+        self.assertTrue(replies[0].startswith("Stop there for today."))
         self.assertEqual(replies[1:], [STILL_STANDS])
 
 
