@@ -2,7 +2,7 @@
 
 All notable changes to Open Trainer are documented here.
 
-## Unreleased
+## v0.1.4 — Every check-in reply gets dealt with
 
 - `trainer replies` lists check-in replies nobody has dealt with and closes each with
   an outcome. It points out possible pain that no tracked concern covers, as a
