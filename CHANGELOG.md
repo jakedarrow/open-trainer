@@ -2,6 +2,13 @@
 
 All notable changes to Open Trainer are documented here.
 
+## v0.1.7 — Shorter replies to urgent symptoms
+
+- The answers to urgent symptoms are one to three short sentences that sound like a
+  coach, in Discord and in the app.
+- "cant breathe" and "cant put weight on it" are caught without the apostrophe.
+- No database migrations.
+
 ## v0.1.6 — Emergency symptoms get a real answer
 
 - A check-in reply that describes an emergency or serious injury (chest pain, fainting,
