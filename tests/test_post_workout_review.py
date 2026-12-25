@@ -436,9 +436,9 @@ class ReviewTests(unittest.TestCase):
                     "phase": "protect",
                     "loads": {"exercise_ids": ["ex_lateral_raise_cable"]},
                 },
-                "left_elbow_after_dips": {
-                    "concern_id": "left_elbow_after_dips",
-                    "label": "Left elbow ache after dips",
+                "left_elbow_after_rows": {
+                    "concern_id": "left_elbow_after_rows",
+                    "label": "Left elbow ache after rows",
                     "region": "elbow_joint",
                     "side": "left",
                     "signal_ids": ["chat-right-elbow"],

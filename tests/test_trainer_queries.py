@@ -68,9 +68,9 @@ class MetricsTests(unittest.TestCase):
             dict(
                 id=f"intake-{i}",
                 canonical_region="shoulder_glenohumeral",
-                side="right",
+                side="left",
                 category="pain",
-                raw_text="Right shoulder pinch on flat barbell bench",
+                raw_text="Left shoulder ache when pressing",
                 source="intake_form",
                 status="active",
                 severity="mild",
@@ -228,7 +228,7 @@ class QueryTests(unittest.TestCase):
                 id="intake-1",
                 source="intake_form",
                 canonical_region="shoulder_glenohumeral",
-                side="right",
+                side="left",
                 category="pain",
                 raw_text="Pinch on flat bench",
                 status="active",
@@ -245,8 +245,8 @@ class QueryTests(unittest.TestCase):
         ]
         phases = {
             "records": {
-                "right_shoulder": dict(
-                    concern_id="right_shoulder",
+                "left_shoulder": dict(
+                    concern_id="left_shoulder",
                     label="Right shoulder",
                     phase="cleared",
                     phase_since="2026-10-27",
@@ -276,7 +276,7 @@ class QueryTests(unittest.TestCase):
                 id="intake-1",
                 source="intake_form",
                 canonical_region="shoulder_glenohumeral",
-                side="right",
+                side="left",
                 category="pain",
                 raw_text="Pinch",
                 status="active",
@@ -303,11 +303,11 @@ class QueryTests(unittest.TestCase):
                     signal_ids=["feedback:abc"],
                     pain_limit=3,
                 ),
-                "right_shoulder": dict(
-                    concern_id="right_shoulder",
+                "left_shoulder": dict(
+                    concern_id="left_shoulder",
                     label="Right shoulder",
                     region="shoulder_glenohumeral",
-                    side="right",
+                    side="left",
                     phase="cleared",
                     phase_since="2026-10-27",
                     signal_ids=["intake-1"],

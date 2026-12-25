@@ -34,10 +34,10 @@ def environment():
         },
         "constraints": [
             {
-                "id": "right_shoulder_flat_bb_bench",
+                "id": "left_shoulder_pressing",
                 "action": "exclude",
                 "match": {"exercise_ids": ["ex_bench_press"]},
-                "reason": "Right shoulder pinch on flat barbell bench",
+                "reason": "Left shoulder ache when pressing",
                 "source": "test",
             },
             {
@@ -64,7 +64,7 @@ class SelectorTests(unittest.TestCase):
         excluded = {c["exercise_id"]: c for c in result["excluded"]}
         self.assertEqual(
             excluded["ex_bench_press"]["constraint_ids"],
-            ["right_shoulder_flat_bb_bench"],
+            ["left_shoulder_pressing"],
         )
         self.assertIn("not listed", excluded["ex_chest_press_machine"]["reasons"][0])
 

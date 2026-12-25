@@ -22,22 +22,22 @@ from trainer.training_strategy import digest
 LIB = exercise_library.load()
 DAY0 = datetime(2026, 11, 1, 18, tzinfo=timezone.utc)
 SHOULDER = {
-    "label": "Right shoulder pinch",
+    "label": "Left shoulder ache",
     "region": "shoulder_glenohumeral",
-    "side": "right",
+    "side": "left",
     "signal_ids": ["intake-1"],
     "loads": {"exercise_ids": ["ex_bench_press", "ex_triceps_dip"]},
 }
 
 
 def req(action, state, **extra):
-    record = records(state).get("right_shoulder")
+    record = records(state).get("left_shoulder")
     return validate(
         {
             "version": 1,
             "athlete_id": "alex",
             "action": action,
-            "concern_id": "right_shoulder",
+            "concern_id": "left_shoulder",
             "approval_source": "Chat: test",
             "reason": "test",
             "expected_hash": digest(record) if record else None,
@@ -68,7 +68,7 @@ def verified(dates, loads=("ex_bench_press",)):
         "checkins": {
             f"feedback:f{n}": {
                 "workout_refs": [f"workout:hevy:w{n}"],
-                "answered": ["right_shoulder"],
+                "answered": ["left_shoulder"],
             }
             for n in dates
         },
@@ -207,17 +207,17 @@ class PhaseTransitionTests(unittest.TestCase):
         cleared, result = transition(state, r, DAY0, verified({1: "2026-11-01"}))
         self.assertEqual(result["phase"], "cleared")
         self.assertEqual(
-            records(cleared)["right_shoulder"]["clearance_basis"], "user_attested"
+            records(cleared)["left_shoulder"]["clearance_basis"], "user_attested"
         )
         self.assertEqual(active_concerns(cleared["injury_phases_v1"]), [])
         self.assertEqual(phase_constraints(cleared), [])
         reopened, _ = transition(
             cleared, req("regress", cleared, to_phase="reintroduce"), DAY0, verified({})
         )
-        self.assertNotIn("cleared_on", records(reopened)["right_shoulder"])
+        self.assertNotIn("cleared_on", records(reopened)["left_shoulder"])
         self.assertEqual(
             [c["id"] for c in active_concerns(reopened["injury_phases_v1"])],
-            ["right_shoulder"],
+            ["left_shoulder"],
         )
 
     def test_stale_basis_and_bad_requests_rejected(self):
@@ -237,7 +237,7 @@ class PhaseTransitionTests(unittest.TestCase):
     def test_eligibility_reports_what_is_missing(self):
         state = started("rebuild")
         info = eligibility(
-            records(state)["right_shoulder"],
+            records(state)["left_shoulder"],
             (DAY0 + timedelta(days=5)).date(),
             ["workout:hevy:w1"],
         )
@@ -261,11 +261,11 @@ class ActiveConcernTests(unittest.TestCase):
                     "signal_ids": ["feedback:abc"],
                     "phase": "protect",
                 },
-                "right_shoulder": {
-                    "concern_id": "right_shoulder",
-                    "label": "Right shoulder pinch",
+                "left_shoulder": {
+                    "concern_id": "left_shoulder",
+                    "label": "Left shoulder ache",
                     "region": "shoulder_glenohumeral",
-                    "side": "right",
+                    "side": "left",
                     "signal_ids": ["intake-1"],
                     "phase": "cleared",
                 },
@@ -284,7 +284,7 @@ class ActiveConcernTests(unittest.TestCase):
         book = started("rebuild")["injury_phases_v1"]
         rows = [{"id": "intake-1"}, {"id": "hevy-knee"}]
         self.assertEqual(untracked_signals(book, rows), [{"id": "hevy-knee"}])
-        self.assertEqual([c["id"] for c in active_concerns(book)], ["right_shoulder"])
+        self.assertEqual([c["id"] for c in active_concerns(book)], ["left_shoulder"])
 
 
 class InjuriesQueryTests(unittest.TestCase):
@@ -294,7 +294,7 @@ class InjuriesQueryTests(unittest.TestCase):
             {
                 "id": "intake-1",
                 "canonical_region": "shoulder_glenohumeral",
-                "side": "right",
+                "side": "left",
             },
             {"id": "chat-elbow", "canonical_region": "elbow_joint", "side": "left"},
         ]
@@ -318,7 +318,7 @@ class InjuriesQueryTests(unittest.TestCase):
                     "aliases": ["apple_health:a1", "hevy:w1"],
                     "tracked_concerns": [
                         {
-                            "concern_id": "right_shoulder",
+                            "concern_id": "left_shoulder",
                             "part": "right shoulder",
                             "phase": "rebuild",
                             "pain_limit": 3,
@@ -329,7 +329,7 @@ class InjuriesQueryTests(unittest.TestCase):
                         {
                             "phase": "post",
                             "text": "Shoulder 1/10",
-                            "concern_ids": ["right_shoulder"],
+                            "concern_ids": ["left_shoulder"],
                         },
                         {"phase": "post", "text": "unrelated"},
                     ],
@@ -379,7 +379,7 @@ class InjuriesQueryTests(unittest.TestCase):
             ],
         )
         self.assertEqual([x["id"] for x in data["untracked_signals"]], ["chat-elbow"])
-        self.assertEqual(data["active_concern_ids"], ["right_shoulder"])
+        self.assertEqual(data["active_concern_ids"], ["left_shoulder"])
         self.assertTrue(
             all(
                 sql.lstrip().startswith(("SELECT", "SET TRANSACTION"))

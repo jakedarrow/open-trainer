@@ -130,13 +130,13 @@ class UnknownFieldsTest(unittest.TestCase):
         t = test_injury_phases
         state = t.started("reintroduce")
         book = state["injury_phases_v1"]
-        plant(book, book["records"]["right_shoulder"], book["history"][0])
+        plant(book, book["records"]["left_shoulder"], book["history"][0])
         request = t.req("regress", state, to_phase="protect")
         new, _ = t.transition(
             state, request, t.DAY0 + timedelta(days=1), t.verified({})
         )
         book = new["injury_phases_v1"]
-        self.kept(book, book["records"]["right_shoulder"], book["history"][0])
+        self.kept(book, book["records"]["left_shoulder"], book["history"][0])
 
     def test_publishing_a_program(self):
         from trainer.coaching_publication import finalize, stage
