@@ -191,7 +191,7 @@ model.
 
 | Level | Examples | The answer says |
 |---|---|---|
-| `emergency` | Chest pain or pressure, fainting or nearly, trouble breathing, stroke signs | Stop; call 911 or the local number if it's happening or returns; otherwise see a doctor today |
+| `emergency` | Chest pain or pressure, fainting or nearly, trouble breathing, stroke signs | Stop; call 911 if it's happening or returns; otherwise see a doctor today |
 | `today` | Can't put weight on it, a pop with swelling, a likely break or tear, a hit to the head, very dark urine, pain of 8/10 or more | Stop; doctor or urgent care today |
 | `before_training` | Dizziness, unusual heartbeat, shortness of breath | Stop for today; get checked before the next session |
 
@@ -200,8 +200,8 @@ question. It goes out first and ignores quiet hours. For the next 24 hours, othe
 acknowledgements only repeat that it stands. `trainer replies list` shows it first, with
 `urgent`, and closing it needs a note.
 
-Limits: the job runs on a timer, so the answer can take as long as the time between runs,
-and it says not to wait for one. The patterns can miss things, so no match does not mean
+Limits: the job runs on a timer, so the answer can take as long as the time between runs.
+The patterns can miss things, so no match does not mean
 the athlete is fine. Messages in the food-log channel are not checked. Nothing changes the
 program automatically.
 

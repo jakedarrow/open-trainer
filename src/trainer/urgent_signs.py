@@ -116,32 +116,24 @@ _RULES = [
 _POPPED = re.compile(r"\bpop(?:ped|ping)?\b(?!\s+(?:up|in|out|by|over)\b)", re.I)
 _SWOLLEN = re.compile(r"\b(?:swollen|swelling|swelled|ballooned)\b", re.I)
 
-_WAIT = (
-    " I only check messages now and then, so don't wait for me. Your sessions are"
-    " still on the calendar: skip them until then. I've flagged this for your next"
-    " coaching session."
-)
 STILL_STANDS = (
     "Saved. My last message still stands: don't train until you've been seen, and"
     " call 911 or your local emergency number if it's happening now or gets worse."
 )
 _MESSAGES = {
     "emergency": (
-        "Stop training. What you describe ({signs}) can be an emergency. Call 911 or"
-        " your local emergency number if it's happening now or comes back. If it has"
-        " passed, get seen by a doctor today, and don't train until they say you can."
+        "Stop training. {signs} can be an emergency. Call 911 if it's happening now or"
+        " comes back. If it's passed, see a doctor today before you train again."
     ),
     "today": (
-        "Stop training. What you describe ({signs}) needs a doctor or urgent care"
-        " today. Don't load it or test it. If something looks out of place, goes numb"
-        " or cold, or you feel confused or sick, go to the emergency room. Don't train"
-        " until it's been looked at."
+        "Stop training. {signs} should be seen by a doctor or urgent care today. Go to"
+        " the emergency room if anything looks out of place or goes numb or cold, or you"
+        " feel confused or sick."
     ),
     "before_training": (
-        "Stop for today. What you describe ({signs}) is worth getting checked by a"
-        " doctor before your next session. Call 911 or your local emergency number if"
-        " it comes with chest pain, fainting or trouble breathing, or doesn't settle"
-        " within a few minutes."
+        "Stop for today. {signs} should be checked by a doctor before your next session."
+        " Call 911 if you also get chest pain, fainting or trouble breathing, or it"
+        " doesn't settle in a few minutes."
     ),
 }
 
@@ -201,4 +193,5 @@ def urgent_signs(text, pain_scores=None):
 
 
 def urgent_message(urgent):
-    return _MESSAGES[urgent["level"]].format(signs="; ".join(urgent["signs"])) + _WAIT
+    signs = " and ".join(urgent["signs"])
+    return _MESSAGES[urgent["level"]].format(signs=signs[0].upper() + signs[1:])

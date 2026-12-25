@@ -76,7 +76,15 @@ class SignTests(unittest.TestCase):
             text = urgent_message({"level": level, "signs": ["a sign"]})
             self.assertTrue(text.startswith("Stop"))
             self.assertIn("doctor", text)
-            self.assertLess(len(text), 900)
+            self.assertLess(len(text), 250)
+
+    def test_message_reads_as_a_sentence(self):
+        self.assertEqual(
+            urgent_message(urgent_signs("Chest pain during squats")),
+            "Stop training. Chest pain or pressure can be an emergency. Call 911 if it's"
+            " happening now or comes back. If it's passed, see a doctor today before you"
+            " train again.",
+        )
 
 
 class ReplyTests(RoutingFixture, unittest.TestCase):
