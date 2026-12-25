@@ -344,19 +344,22 @@ class MigratedStoreTests(unittest.TestCase):
         from trainer.post_workout_review import STATE_KEY, ReviewStore
         from trainer.sync_alerts import KEY as ALERTS, AlertStore
 
-        for store, key in (
-            (ReviewStore, STATE_KEY),
-            (BodyweightStore, WEIGHT),
-            (AlertStore, ALERTS),
+        for store, key, merged in (
+            (ReviewStore, STATE_KEY, True),
+            (BodyweightStore, WEIGHT, True),
+            (AlertStore, ALERTS, False),
         ):
             with self.subTest(store=store.__name__):
-                c = Cursor()
+                c = Cursor({"value": None, "tables_ready": False})
                 store(DB(c), "a").save({"v": 1})
-                self.assertEqual(len(c.calls), 1)
+                update = c.calls[-1]
+                self.assertEqual(len(c.calls), 2 if merged else 1)
+                if merged:
+                    self.assertTrue(c.calls[0][0].endswith("FOR UPDATE"))
                 self.assertTrue(
-                    c.calls[0][0].startswith("UPDATE bot_state SET state=jsonb_set")
+                    update[0].startswith("UPDATE bot_state SET state=jsonb_set")
                 )
-                self.assertEqual(c.calls[0][1], (key, '{"v": 1}', "a"))
+                self.assertEqual(update[1], (key, '{"v": 1}', "a"))
                 with self.assertRaisesRegex(ValueError, "athlete_state_missing"):
                     store(DB(Cursor(rowcount=0)), "a").save({})
 
@@ -1067,3 +1070,35 @@ class BackfillTests(PostgresCase):
             self.reads()["phases"]["records"], {"new": {"phase": "protect"}}
         )
         self.assertEqual(self.reads()["state"], self.raw())
+
+
+class MissingRowTests(PostgresCase):
+    """A fresh install: setup creates the athlete row, nothing creates bot_state."""
+
+    def setUp(self):
+        super().setUp()
+        with self.admin.cursor() as c:
+            c.execute(f"INSERT INTO {self.schema}.athlete VALUES ('fresh')")
+
+    def test_locked_without_create_still_reports_missing(self):
+        with self.assertRaises(Missing):
+            with StateStore(self.db, "fresh", Missing).locked():
+                pass
+
+    def test_locked_with_create_starts_from_empty_state(self):
+        with StateStore(self.db, "fresh", Missing, create=True).locked() as tx:
+            self.assertEqual(tx.state, {})
+            tx.replace({"bodyweight_v1": {"entries": {}}})
+        self.assertEqual(
+            StateStore(self.db, "fresh").state(), {"bodyweight_v1": {"entries": {}}}
+        )
+
+    def test_create_leaves_an_existing_row_alone(self):
+        with StateStore(self.db, "t", create=True).locked() as tx:
+            self.assertEqual(tx.state, self.INITIAL)
+        self.assertEqual(self.raw(), self.INITIAL)
+
+    def test_create_for_unknown_athlete_reports_missing(self):
+        with self.assertRaises(Missing):
+            with StateStore(self.db, "nobody", Missing, create=True).locked():
+                pass

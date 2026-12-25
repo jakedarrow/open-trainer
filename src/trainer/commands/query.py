@@ -119,6 +119,17 @@ def main(argv=None):
         "progression", help="Best working set per exercise by Monday-Sunday week"
     )
     q.add_argument("--weeks", type=int, default=8)
+    q = sub.add_parser(
+        "metrics",
+        help="Read-only strength spider, benchmarks, unified load/ACWR, aerobic efficiency & recovery",
+    )
+    q.add_argument("--days", type=int, default=90)
+    q.add_argument(
+        "--baseline",
+        choices=("general_pop", "trained", "openpowerlifting"),
+        default="trained",
+    )
+    q.add_argument("--mode", choices=("current", "peak"), default="current")
     for resource in ("plan", "goals", "symptoms", "injuries"):
         sub.add_parser(resource)
     sub.add_parser("health").add_argument(
@@ -167,6 +178,8 @@ def main(argv=None):
                     "muscles",
                     "modality",
                     "location",
+                    "baseline",
+                    "mode",
                 )
                 if hasattr(args, k)
             }

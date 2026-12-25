@@ -43,6 +43,13 @@ upload and Watch scheduling are unchanged.
   7" is not saved as effort. `wrong` undoes the answer on all of them. A
   covered on-time run still gets its next-morning check. A single check-in is
   unchanged.
+- Check-ins answered in the iPhone app (`POST /v1/checkins/reply`) are not
+  asked again on Discord: the unsent Discord prompt is expired with
+  `answered_in_app`. An unsent catch-up covering that workout is dropped and
+  its other workouts are asked again (one rebuilt catch-up, or one check-in
+  each); workouts already covered by a sent catch-up are not re-asked. A
+  Discord reply to a sent catch-up skips workouts answered in the app, and
+  no effort follow-up is sent for one.
 - Apple's effort score. When a workout has Apple's score (columns
   `effort_score_estimated`, Apple's estimate, and `effort_score_user`, the athlete's
   own Watch rating), it is saved on the session as `effort_scores` and the
@@ -178,7 +185,8 @@ than the worker's cursor are left to the live worker.
 
 Every message the athlete sends in the check-in channel is first checked for signs that
 need a doctor, not a training answer (`src/trainer/urgent_signs.py`). This covers Replies,
-plain messages and chat that matches no check-in. The rules are fixed text patterns, not a
+plain messages and chat that matches no check-in. Check-ins sent from the app get the same
+answer in the response (`urgent`: `level` and `message`), and in Discord too. The rules are fixed text patterns, not a
 model.
 
 | Level | Examples | The answer says |

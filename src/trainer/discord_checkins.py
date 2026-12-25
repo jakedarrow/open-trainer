@@ -10,6 +10,9 @@ import re
 import requests
 
 STATE_KEY = "post_workout_review_v1"
+# channel_id and user_id of check-in state the iPhone app created before Discord
+# was set up. Discord setup adopts such state instead of rejecting it.
+APP_SCOPE = "app"
 
 
 def identity(value):

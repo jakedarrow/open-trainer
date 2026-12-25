@@ -9,6 +9,20 @@ All notable changes to Open Trainer are documented here.
   even in quiet hours, instead of the usual acknowledgement. `trainer replies list` shows
   it first as `urgent`.
 
+## v0.1.5 — iPhone app API and metrics
+
+- The server has an API for the OpenTrainer iPhone app: the approved week, check-ins,
+  bodyweight, food notes, lift logging, run history and an optional birthday and sex.
+  `trainer pair` connects a phone. `docs/GETTING_STARTED.md` covers self-hosting.
+- `trainer query metrics` and the app's Metrics tab show training load, strength,
+  balance and how lifts compare. Comparisons stay hidden without a birthday, sex or
+  bodyweight. The General Pop and Trained curves are labelled estimates.
+- Food notes typed in the app are listed by `trainer query nutrition` until
+  `trainer food log` saves them.
+- Discord check-ins skip workouts already answered in the app, and scheduled jobs no
+  longer overwrite what the app saves while they run.
+- No database migrations.
+
 ## v0.1.4 — Every check-in reply gets dealt with
 
 - `trainer replies` lists check-in replies nobody has dealt with and closes each with

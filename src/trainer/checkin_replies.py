@@ -82,6 +82,13 @@ def _replies(review, now):
     return result
 
 
+def _urgent(reply):
+    # App replies were judged on arrival; their saved text also names concerns.
+    if any(e.get("source") == "ios_app" for e in reply["entries"]):
+        return next((e["urgent"] for e in reply["entries"] if e.get("urgent")), None)
+    return urgent_signs(reply["text"])
+
+
 def is_open(entries):
     return any(not e.get("handled") for e in entries)
 
@@ -92,7 +99,7 @@ def open_replies(review, records, now, limit=20):
     # Discord IDs grow with time, so they order replies saved without a time.
     found.sort(key=lambda r: (len(r["message_id"]), r["message_id"]), reverse=True)
     for r in found:
-        r["urgent"] = urgent_signs(r["text"])
+        r["urgent"] = _urgent(r)
     found.sort(key=lambda r: r["urgent"] is None)  # urgent first, else unchanged
     return {
         "status": "open_replies",
@@ -133,7 +140,7 @@ def close(review, records, message_ids, outcome, note, now):
         flagged = any(
             p["status"] != "tracked" for p in check(replies[mid]["text"], records)
         )
-        flagged = flagged or urgent_signs(replies[mid]["text"]) is not None
+        flagged = flagged or _urgent(replies[mid]) is not None
         if not note and (outcome != "nothing_needed" or flagged):
             raise ReplyError("reply_note_required")
     handled = {"outcome": outcome, "note": note, "handled_at": now.isoformat()}
