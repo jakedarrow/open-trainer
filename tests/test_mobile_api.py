@@ -388,6 +388,61 @@ class MobileAPITests(unittest.TestCase):
             after = mobile_api.read_pending_checkins(db, "alex", now=NOW)
             self.assertEqual(after["items"], [])
 
+    def reply_with(self, notes, pain_scores, channel="channel"):
+        review = {
+            "channel_id": channel,
+            "sessions": {"s1": {"kind": "lift", "feedback": []}},
+            "outbox": {},
+            "processed_replies": {},
+        }
+        state = sample_state()
+        state["bot_state"][post_workout_review.STATE_KEY] = review
+        body = json.dumps(
+            {
+                "client_id": "ios-reply-uuid-9",
+                "session_id": "s1",
+                "phase": "post",
+                "notes": notes,
+                "pain_scores": pain_scores,
+            }
+        ).encode()
+        with (
+            patch(
+                "trainer.mobile_api.StateStore",
+                lambda d, a, **kw: FakeStateStore(state),
+            ),
+            patch.object(post_workout_review, "needs_morning", return_value=False),
+        ):
+            replies = [
+                mobile_api.record_checkin_reply(FakeDB(state), "alex", body, now=NOW)
+                for _ in range(2)
+            ]
+        return replies, state["bot_state"][post_workout_review.STATE_KEY]
+
+    def test_urgent_reply_is_answered_in_the_response_and_on_retry(self):
+        (first, retry), review = self.reply_with("I passed out after squats", {})
+        self.assertEqual(first["urgent"]["level"], "emergency")
+        self.assertTrue(first["urgent"]["message"])
+        self.assertTrue(retry["duplicate"])
+        self.assertEqual(retry["urgent"], first["urgent"])
+        queued = review["outbox"]["urgent:app:ios-reply-uuid-9"]
+        self.assertEqual(queued["status"], "pending")
+        self.assertEqual(
+            review["sessions"]["s1"]["feedback"][0]["urgent"]["level"], "emergency"
+        )
+
+    def test_severe_pain_score_is_urgent_but_a_concern_name_is_not(self):
+        (first, _), _ = self.reply_with("", {"left_knee": 9})
+        self.assertEqual(first["urgent"]["level"], "today")
+        (first, _), review = self.reply_with("Felt fine", {"chest_tightness": 0})
+        self.assertIsNone(first["urgent"])
+        self.assertEqual(review["outbox"], {})
+
+    def test_urgent_reply_queues_nothing_without_discord(self):
+        (first, _), review = self.reply_with("I passed out", {}, channel="app")
+        self.assertEqual(first["urgent"]["level"], "emergency")
+        self.assertEqual(review["outbox"], {})
+
     def test_record_bodyweight_saves_idempotently_and_shows_in_weight_records(self):
         state = sample_state()
         db = FakeDB(state)

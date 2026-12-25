@@ -458,11 +458,25 @@ class LiftTrackerAPITests(unittest.TestCase):
             self.assertEqual(res1["workout_id"], "workout-lift-uuid-2001")
             self.assertEqual(res1["sets_saved"], 2)
             self.assertTrue(res1["checkin_recorded"])
+            self.assertIsNone(res1["urgent"])
 
             # Retry with same workout_id is idempotent
             res2 = mobile_api.record_lift_workout(db, "alex", body, now=NOW)
             self.assertTrue(res2["duplicate"])
             self.assertEqual(res2["sets_saved"], 2)
+
+            # A symptom in the workout note is answered without any check-in.
+            urgent_payload = {
+                **workout_payload,
+                "client_id": "client-lift-urgent-1",
+                "workout_id": "workout-lift-uuid-2009",
+                "notes": "Chest got tight on the last set",
+                "checkin": None,
+            }
+            res3 = mobile_api.record_lift_workout(
+                db, "alex", json.dumps(urgent_payload).encode(), now=NOW
+            )
+            self.assertEqual(res3["urgent"]["level"], "emergency")
 
             # Inline check-in already answered -> not pending in /v1/checkins/pending!
             pending = mobile_api.read_pending_checkins(db, "alex", now=NOW)

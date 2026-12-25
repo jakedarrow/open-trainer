@@ -815,6 +815,8 @@ def record_checkin_reply(db, athlete, body, now=None):
 
     if effort is None and not notes and not pain_scores:
         raise MobileAPIError(422, "empty_checkin_reply")
+    # Returned on retries too: the first response may never have reached the phone.
+    urgent = post_workout_review.urgent_in_app(notes, pain_scores)
 
     parts = []
     if effort is not None:
@@ -848,6 +850,7 @@ def record_checkin_reply(db, athlete, body, now=None):
                 "session_id": sid,
                 "review_status": session.get("review_status"),
                 "recorded_at": now.isoformat(),
+                "urgent": urgent,
             }
 
         session = state["sessions"][sid]
@@ -862,6 +865,8 @@ def record_checkin_reply(db, athlete, body, now=None):
         }
         if pain_scores:
             entry["pain_scores"] = pain_scores
+        if urgent:
+            entry["urgent"] = {k: urgent[k] for k in ("level", "signs")}
         if session.get("tracked_concerns"):
             entry["concern_ids"] = [
                 t["concern_id"] for t in session["tracked_concerns"]
@@ -894,6 +899,7 @@ def record_checkin_reply(db, athlete, body, now=None):
         )
 
         state["processed_replies"][reply_key] = sid
+        post_workout_review.record_urgent_in_app(state, reply_key, urgent, now)
         root[post_workout_review.STATE_KEY] = state
         tx.replace(root)
         review_status = session["review_status"]
@@ -904,6 +910,7 @@ def record_checkin_reply(db, athlete, body, now=None):
         "session_id": sid,
         "review_status": review_status,
         "recorded_at": now.isoformat(),
+        "urgent": urgent,
     }
 
 
@@ -1395,6 +1402,13 @@ def _parse_lift_workout_payload(body, now):
 
 def _record_lift_workout_in_tx(bound_db, athlete, parsed, now):
     workout_id = parsed["workout_id"]
+    checkin = parsed["checkin"] or {}
+    # Checked even when no check-in matches, and returned on retries: the first
+    # response may never have reached the phone.
+    urgent = post_workout_review.urgent_in_app(
+        "\n".join(x for x in (parsed["notes"], checkin.get("notes")) if x),
+        checkin.get("pain_scores"),
+    )
     with bound_db.get_cursor() as cur:
         _fetch_athlete(cur, athlete)
         cur.execute(
@@ -1416,6 +1430,7 @@ def _record_lift_workout_in_tx(bound_db, athlete, parsed, now):
                 "workout_id": workout_id,
                 "sets_saved": int(count_row.get("n") or 0),
                 "checkin_recorded": False,
+                "urgent": urgent,
             }
 
     duration_min = round(
@@ -1521,6 +1536,8 @@ def _record_lift_workout_in_tx(bound_db, athlete, parsed, now):
                     }
                     if checkin["pain_scores"]:
                         entry["pain_scores"] = checkin["pain_scores"]
+                    if urgent:
+                        entry["urgent"] = {k: urgent[k] for k in ("level", "signs")}
                     if target_session.get("tracked_concerns"):
                         entry["concern_ids"] = [
                             t["concern_id"] for t in target_session["tracked_concerns"]
@@ -1549,6 +1566,10 @@ def _record_lift_workout_in_tx(bound_db, athlete, parsed, now):
                     state["processed_replies"][reply_key] = target_sid
                     checkin_recorded = True
 
+        state.setdefault("outbox", {})
+        post_workout_review.record_urgent_in_app(
+            state, f"app:{parsed['client_id']}", urgent, now
+        )
         root[post_workout_review.STATE_KEY] = state
         tx.replace(root)
 
@@ -1558,6 +1579,7 @@ def _record_lift_workout_in_tx(bound_db, athlete, parsed, now):
         "workout_id": workout_id,
         "sets_saved": len(parsed["sets"]),
         "checkin_recorded": checkin_recorded,
+        "urgent": urgent,
     }
 
 
