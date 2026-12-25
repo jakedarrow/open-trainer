@@ -111,6 +111,20 @@ class UploadBoundaryTests(unittest.TestCase):
             42, status="failed", error_message="schema_mismatch"
         )
 
+    def test_a_schema_failure_on_a_checkin_reply_records_no_sync_run(self):
+        logging.disable(logging.NOTSET)
+        reply = {"message_id": "m1", "text": "Felt good"}
+        with (
+            patch("trainer.migrate.check", side_effect=SchemaError("missing 010")),
+            patch("trainer.server.SyncRunRepository") as repo_cls,
+            self.assertLogs("trainer.server", "ERROR"),
+        ):
+            status, payload, _ = request(
+                self.app, reply, PATH_INFO="/v1/checkins/reply"
+            )
+        self.assertEqual((status, payload["error"]), (503, "service_unavailable"))
+        repo_cls.assert_not_called()
+
     def test_a_settings_failure_is_recorded_for_the_last_uploading_athlete(self):
         cursor = self.db.get_cursor.return_value.__enter__.return_value
         cursor.fetchone.return_value = {"athlete_id": "upload-test"}

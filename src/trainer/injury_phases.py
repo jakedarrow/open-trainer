@@ -107,6 +107,8 @@ def session_loads(record, titles, library, index):
 # as phase evidence as workout:apple_health:<id>.
 RUN_ENTRY_PREFIX = "ex_running_"
 HEVY_REF = "workout:hevy:"
+OPENTRAINER_REF = "workout:opentrainer:"
+LIFT_REFS = (OPENTRAINER_REF, HEVY_REF)
 RUN_REF = "workout:apple_health:"
 
 
@@ -144,16 +146,21 @@ def checkin_evidence(record, review_state):
         )
         if not asked or s.get("local_day", "") < record["phase_since"]:
             continue
-        aliases = sorted(s.get("aliases", []), key=lambda a: not a.startswith("hevy:"))
+        aliases = sorted(
+            s.get("aliases", []),
+            key=lambda a: (
+                0 if a.startswith("opentrainer:") else 1 if a.startswith("hevy:") else 2
+            ),
+        )
         ref = "workout:" + aliases[0] if aliases else None
         result.append(
             {
                 "workout_ref": ref,
-                # verify accepts Hevy lifts and Apple Health runs.
+                # verify accepts OpenTrainer/Hevy lifts and Apple Health runs.
                 "citable": bool(
                     ref
                     and (
-                        ref.startswith(HEVY_REF)
+                        ref.startswith(LIFT_REFS)
                         or (ref.startswith(RUN_REF) and s.get("kind") == "run")
                     )
                 ),
@@ -422,28 +429,36 @@ class InjuryPhaseStore:
             request["concern_id"]
         ) or {"loads": (request.get("start") or {}).get("loads", {})}
         refs = [s["workout_ref"] for s in request.get("sessions", [])]
-        ids = [r[len(HEVY_REF) :] for r in refs if r.startswith(HEVY_REF)]
+        lift_refs = [
+            (prefix.split(":")[1], r[len(prefix) :])
+            for r in refs
+            for prefix in LIFT_REFS
+            if r.startswith(prefix)
+        ]
         run_ids = [r[len(RUN_REF) :] for r in refs if r.startswith(RUN_REF)]
         c.execute("SELECT home_tz FROM athlete WHERE athlete_id=%s", (self.athlete,))
         zone = c.fetchone()["home_tz"]
         workouts = {}
-        if ids:
+        if lift_refs:
+            lift_sources = sorted({src for src, _ in lift_refs})
+            lift_ids = sorted({wid for _, wid in lift_refs})
             c.execute(
-                """SELECT w.external_id, (w.start_time AT TIME ZONE %s)::date AS day, s.exercise_title
+                """SELECT w.source, w.external_id, (w.start_time AT TIME ZONE %s)::date AS day, s.exercise_title
                 FROM workout w JOIN lift_set s ON s.athlete_id=w.athlete_id AND s.source=w.source
                   AND s.workout_external_id=w.external_id
-                WHERE w.athlete_id=%s AND w.source='hevy' AND w.external_id=ANY(%s)""",
-                (zone, self.athlete, ids),
+                WHERE w.athlete_id=%s AND w.source=ANY(%s) AND w.external_id=ANY(%s)""",
+                (zone, self.athlete, lift_sources, lift_ids),
             )
             titles = {}
             for row in c.fetchall():
+                key = (row.get("source", "hevy"), row["external_id"])
                 entry = titles.setdefault(
-                    row["external_id"], {"date": str(row["day"]), "titles": set()}
+                    key, {"date": str(row["day"]), "titles": set()}
                 )
                 entry["titles"].add(row["exercise_title"])
             index = exercise_library.name_index(self.library)
-            for wid, entry in titles.items():
-                workouts[HEVY_REF + wid] = {
+            for (src, wid), entry in titles.items():
+                workouts[f"workout:{src}:{wid}"] = {
                     "date": entry["date"],
                     "loads": session_loads(
                         record, entry["titles"], self.library, index
