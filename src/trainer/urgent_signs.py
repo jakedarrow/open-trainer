@@ -24,7 +24,7 @@ from trainer.pain_mentions import (
 SEVERE_PAIN = 8  # out of 10
 LEVELS = ("emergency", "today", "before_training")  # most urgent first
 
-_CANT = r"(?:can't|cannot|can\s+not|couldn't|could\s+not|unable\s+to)"
+_CANT = r"(?:can'?t|cannot|can\s+not|couldn'?t|could\s+not|unable\s+to)"
 _PART = PART.pattern
 _RESTING = r"(?!\s+(?:asleep|early|on\s+(?:the|my)\s+(?:couch|sofa|bed)|in\s+bed))"
 
@@ -116,24 +116,18 @@ _RULES = [
 _POPPED = re.compile(r"\bpop(?:ped|ping)?\b(?!\s+(?:up|in|out|by|over)\b)", re.I)
 _SWOLLEN = re.compile(r"\b(?:swollen|swelling|swelled|ballooned)\b", re.I)
 
-STILL_STANDS = (
-    "Saved. My last message still stands: don't train until you've been seen, and"
-    " call 911 or your local emergency number if it's happening now or gets worse."
-)
+STILL_STANDS = "Saved. My last message still stands."
 _MESSAGES = {
     "emergency": (
-        "Stop training. {signs} can be an emergency. Call 911 if it's happening now or"
-        " comes back. If it's passed, see a doctor today before you train again."
+        "Stop there for today. {signs} {verb} something to train through. If it's still"
+        " going, call 911. If it's passed, talk to a doctor before the next session."
     ),
     "today": (
-        "Stop training. {signs} should be seen by a doctor or urgent care today. Go to"
-        " the emergency room if anything looks out of place or goes numb or cold, or you"
-        " feel confused or sick."
+        "That doesn't sound like normal soreness. Leave it alone today and get it"
+        " looked at."
     ),
     "before_training": (
-        "Stop for today. {signs} should be checked by a doctor before your next session."
-        " Call 911 if you also get chest pain, fainting or trouble breathing, or it"
-        " doesn't settle in a few minutes."
+        "Call it for today. If it doesn't pass or keeps happening, get it checked."
     ),
 }
 
@@ -194,4 +188,7 @@ def urgent_signs(text, pain_scores=None):
 
 def urgent_message(urgent):
     signs = " and ".join(urgent["signs"])
-    return _MESSAGES[urgent["level"]].format(signs=signs[0].upper() + signs[1:])
+    plural = len(urgent["signs"]) > 1 or signs.endswith("signs")
+    return _MESSAGES[urgent["level"]].format(
+        signs=signs[0].upper() + signs[1:], verb="aren't" if plural else "isn't"
+    )

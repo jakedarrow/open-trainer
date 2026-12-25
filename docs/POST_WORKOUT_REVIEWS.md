@@ -191,9 +191,9 @@ model.
 
 | Level | Examples | The answer says |
 |---|---|---|
-| `emergency` | Chest pain or pressure, fainting or nearly, trouble breathing, stroke signs | Stop; call 911 if it's happening or returns; otherwise see a doctor today |
-| `today` | Can't put weight on it, a pop with swelling, a likely break or tear, a hit to the head, very dark urine, pain of 8/10 or more | Stop; doctor or urgent care today |
-| `before_training` | Dizziness, unusual heartbeat, shortness of breath | Stop for today; get checked before the next session |
+| `emergency` | Chest pain or pressure, fainting or nearly, trouble breathing, stroke signs | Stop for today; call 911 if it's still going; otherwise talk to a doctor before the next session |
+| `today` | Can't put weight on it, a pop with swelling, a likely break or tear, a hit to the head, very dark urine, pain of 8/10 or more | Leave it alone today and get it looked at |
+| `before_training` | Dizziness, unusual heartbeat, shortness of breath | Stop for today; get checked if it doesn't pass or keeps happening |
 
 The reply is still saved, but this answer replaces the usual acknowledgement and effort
 question. It goes out first and ignores quiet hours. For the next 24 hours, other
