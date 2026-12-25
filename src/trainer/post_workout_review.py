@@ -1,5 +1,6 @@
 """Durable, athlete-scoped Discord check-ins. No autonomous plan changes."""
 
+import copy
 import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -7,6 +8,7 @@ from zoneinfo import ZoneInfo
 # Shared helpers live in trainer_core and discord_checkins; they are
 # re-exported here so existing callers and tests keep their import paths.
 from trainer.discord_checkins import (  # noqa: F401
+    APP_SCOPE,
     STATE_KEY,
     DiscordAPI,
     enqueue,
@@ -24,10 +26,13 @@ from trainer.feedback_routing import (
 )
 from trainer.run_intensity import annotate_post_prompts
 from trainer.trainer_core import (
+    LIFT_SOURCES,
     UTC,
     approved,
     instant,
+    is_lift_source,
     kind,
+    lift_source_priority,
     overlaps,
     workout_effort,
     zone_at,
@@ -172,7 +177,8 @@ def discover(state, rows, approval, now):
     enabled = instant(state["enabled_at"])
     sessions = state["sessions"]
     for row in sorted(
-        rows, key=lambda x: (x["source"] != "hevy", instant(x["start_time"]))
+        rows,
+        key=lambda x: (lift_source_priority(x["source"]), instant(x["start_time"])),
     ):
         category = kind(row)
         end = instant(row["end_time"])
@@ -207,7 +213,10 @@ def discover(state, rows, approval, now):
         if existing:
             if alias not in existing["aliases"]:
                 existing["aliases"].append(alias)
-            if row["source"] == "hevy":
+            if is_lift_source(row["source"]) and (
+                existing.get("source") != "opentrainer"
+                or row["source"] == "opentrainer"
+            ):
                 existing.update(payload)
             record_scores(existing, row)
             continue
@@ -302,7 +311,8 @@ def concern_part(concern):
 
 
 def has_hevy(session):
-    return any(a.startswith("hevy:") for a in session.get("aliases", []))
+    prefixes = tuple(f"{src}:" for src in LIFT_SOURCES)
+    return any(a.startswith(prefixes) for a in session.get("aliases", []))
 
 
 def part_mentioned(part, text):
@@ -312,13 +322,16 @@ def part_mentioned(part, text):
 
 
 def session_titles(session, titles):
-    """Hevy exercise titles for a session, from its hevy:<id> aliases."""
-    return {
-        t
-        for a in session.get("aliases", [])
-        if a.startswith("hevy:")
-        for t in (titles or {}).get(a.split(":", 1)[1], ())
-    }
+    """Structured lift exercise titles for a session, from its opentrainer:<id>/hevy:<id> aliases."""
+    prefixes = tuple(f"{src}:" for src in LIFT_SOURCES)
+    found = set()
+    for a in session.get("aliases", []):
+        if not a.startswith(prefixes):
+            continue
+        src, wid = a.split(":", 1)
+        for t in (titles or {}).get((src, wid), ()) or (titles or {}).get(wid, ()):
+            found.add(t)
+    return found
 
 
 def loaded_concerns(session, concerns, titles, library):
@@ -696,8 +709,29 @@ def urgent_reply(state, msg, urgent, now):
     for k in acks & set(state["outbox"]):
         if state["outbox"][k]["status"] == "pending":
             state["outbox"][k].update(status="combined", combined_into=key)
-    enqueue(state, key, urgent_message(urgent), None, "urgent", mid, False)
+    queue_urgent(state, mid, urgent, now, reply_to=mid)
+
+
+def queue_urgent(state, mid, urgent, now, reply_to=None):
+    key = "urgent:" + mid
+    enqueue(state, key, urgent_message(urgent), None, "urgent", reply_to, False)
     state["outbox"][key].update(urgent=True, queued_at=now.isoformat())
+
+
+def urgent_in_app(notes, pain_scores=None):
+    """{level, signs, message} for the app to show at once, or None.
+
+    Reads only the athlete's own words and scores: the saved reply text also names
+    concerns, and a concern called "chest tightness" scored 0 is not a symptom.
+    """
+    urgent = urgent_signs(notes, pain_scores)
+    return urgent and {**urgent, "message": urgent_message(urgent)}
+
+
+def record_urgent_in_app(state, reply_key, urgent, now):
+    """Send the app's urgent answer to Discord too, when Discord is set up."""
+    if urgent and state["channel_id"] != APP_SCOPE:
+        queue_urgent(state, reply_key, urgent, now)
 
 
 def keep_urgent_standing(state, now):
@@ -743,6 +777,9 @@ def consume_replies(state, messages, now):
             continue
         sid = target["session_id"]
         session = state["sessions"][sid]
+        if target["phase"] == "post" and answered_in_app(session):
+            state["processed_replies"][mid] = sid
+            continue
         bare_effort = target[
             "phase"
         ] == "post" and "What was your overall effort, from 0–10?" in target.get(
@@ -868,9 +905,21 @@ def combine_catch_up(state, now, gaps=()):
     Combined entries stay in the outbox with status 'combined' so they are never
     re-queued; the catch-up entry carries the newest session as its session_id
     and every covered session in 'covers'. An unsent catch-up is rebuilt when
-    more workouts arrive before it goes out.
+    more workouts arrive before it goes out, and a combined one is reopened when
+    its workouts wait together again. When the catch-up for these workouts was
+    already sent or dropped, each is asked on its own instead.
     """
     outbox = state["outbox"]
+    for key, e in outbox.items():
+        if key.startswith("catchup:") and e.get("status") in (
+            "sent",
+            "attempted",
+            "uncertain",
+        ):
+            for sid in e.get("covers") or ():
+                post = outbox.get("post:" + sid)
+                if post and post.get("status") == "pending":
+                    post.update(status="combined", combined_into=key)
     waiting = [
         (k, e)
         for k, e in outbox.items()
@@ -901,6 +950,12 @@ def combine_catch_up(state, now, gaps=()):
     )
     newest = sessions[0]
     key = "catchup:" + identity("|".join(sorted(sids)))
+    existing = outbox.get(key)
+    if existing and existing["status"] == "combined":
+        existing["status"] = "pending"
+        existing.pop("combined_into", None)
+    elif existing and existing["status"] != "pending":
+        return None
     shown = "\n".join(
         "- "
         + catch_up_label(s)
@@ -958,6 +1013,37 @@ def combine_catch_up(state, now, gaps=()):
     return key
 
 
+def answered_in_app(session):
+    """The athlete already answered this workout's check-in in the phone app."""
+    return any(f.get("source") == "ios_app" for f in session.get("feedback") or ())
+
+
+def release_catch_up(state, key, reply_key):
+    """Drop an unsent catch-up the app answered; its other workouts are asked again."""
+    catch_up = state["outbox"][key]
+    catch_up.update(status="expired", answered_in_app=reply_key)
+    for sid in catch_up.get("covers") or ():
+        post = state["outbox"].get("post:" + sid)
+        if post and post.get("status") == "combined":
+            post["status"] = "pending"
+            post.pop("combined_into", None)
+
+
+def answer_in_app(state, sid, prefixes, reply_key):
+    """Stop Discord asking about a check-in the athlete answered in the app."""
+    for prefix in prefixes:
+        event = state["outbox"].get(prefix + sid)
+        if event and event.get("status") in ("pending", "combined"):
+            event.update(status="expired", answered_in_app=reply_key)
+    for key, event in list(state["outbox"].items()):
+        if (
+            key.startswith("catchup:")
+            and event.get("status") == "pending"
+            and sid in (event.get("covers") or ())
+        ):
+            release_catch_up(state, key, reply_key)
+
+
 def catch_up_efforts(text, sessions, newest):
     """Labelled effort per workout: a clause naming one workout's day goes to it, others to the newest.
 
@@ -995,12 +1081,26 @@ def catch_up_reply(state, target, msg, now):
     mid = str(msg["id"])
     newest = state["sessions"][target["session_id"]]
     sessions = [
-        state["sessions"][x] for x in target["covers"] if x in state["sessions"]
+        state["sessions"][x]
+        for x in target["covers"]
+        if x in state["sessions"] and not answered_in_app(state["sessions"][x])
     ]
+    if not sessions:
+        state["processed_replies"][mid] = newest["id"]
+        return
     # Unlabelled effort goes to the workout the check-in asked about; older
     # catch-ups asked about the newest.
     asked = state["sessions"].get(target.get("effort_asked_for", newest["id"]))
-    efforts = catch_up_efforts(msg["content"], sessions, asked or newest)
+    default = asked or newest
+    if answered_in_app(default):
+        asked = default = None
+    covered = [state["sessions"][x] for x in target["covers"] if x in state["sessions"]]
+    unanswered = {s["id"] for s in sessions}
+    efforts = {
+        sid: effort
+        for sid, effort in catch_up_efforts(msg["content"], covered, default).items()
+        if sid in unanswered
+    }
     for s in sessions:
         entry = {
             **extract_feedback(msg["content"], allow_bare_effort=False),
@@ -1029,7 +1129,11 @@ def catch_up_reply(state, target, msg, now):
     listed = "; ".join(catch_up_label(s) for s in sessions[:CATCH_UP_LISTED])
     if len(sessions) > CATCH_UP_LISTED:
         listed += f"; and {len(sessions) - CATCH_UP_LISTED} more"
-    line = f"Saved your feedback for the {len(sessions)} workouts ({listed})."
+    line = (
+        f"Saved your feedback for {describe(sessions[0])}."
+        if len(sessions) == 1
+        else f"Saved your feedback for the {len(sessions)} workouts ({listed})."
+    )
     for s in sessions:
         if efforts.get(s["id"]) is not None:
             line += f" Effort recorded as {efforts[s['id']]:g}/10 for {describe(s)}."
@@ -1040,7 +1144,7 @@ def catch_up_reply(state, target, msg, now):
         line += f" For {describe(asked)}:" + EFFORT_QUESTION
     line += " Your approved program is unchanged."
     # A bare "6" answering the follow-up belongs to the workout it asked about.
-    sid = asked["id"] if follow_up else newest["id"]
+    sid = asked["id"] if follow_up else sessions[0]["id"]
     enqueue(state, f"ack:{mid}", line, sid, "post", mid, False)
     if follow_up:
         state["outbox"][f"ack:{mid}"]["effort_followup_for"] = asked["id"]
@@ -1049,13 +1153,17 @@ def catch_up_reply(state, target, msg, now):
 class ReviewStore:
     def __init__(self, db, athlete):
         self.db, self.athlete = db, athlete
+        self.loaded = None
 
     def load(self):
-        return StateStore(self.db, self.athlete).review_root()
+        root = StateStore(self.db, self.athlete).review_root()
+        self.loaded = copy.deepcopy(root.get(STATE_KEY))
+        return root
 
     def save(self, state):
-        # Change only our key; leave concurrently edited approvals and other state intact.
-        StateStore(self.db, self.athlete).save(STATE_KEY, state)
+        # Only this key changes, and what others wrote to it since load is kept.
+        StateStore(self.db, self.athlete).save_merged(STATE_KEY, self.loaded, state)
+        self.loaded = copy.deepcopy(state)
 
     def active_concerns(self):
         """Active concerns from the injury phase tracker (not injury_signal rows)."""
@@ -1063,18 +1171,20 @@ class ReviewStore:
             return state_store.active_concerns(c, self.athlete)
 
     def exercise_titles(self, external_ids):
-        """Hevy workout id -> exercise titles, to match lifts against tracked concerns."""
+        """Lift workout id -> exercise titles, to match lifts against tracked concerns."""
         with self.db.get_cursor() as c:
             c.execute(
-                """SELECT workout_external_id, exercise_title FROM lift_set
-                WHERE athlete_id=%s AND source='hevy' AND workout_external_id=ANY(%s)""",
-                (self.athlete, list(external_ids)),
+                """SELECT source, workout_external_id, exercise_title FROM lift_set
+                WHERE athlete_id=%s AND source=ANY(%s) AND workout_external_id=ANY(%s)""",
+                (self.athlete, list(LIFT_SOURCES), list(external_ids)),
             )
             result = {}
             for row in c.fetchall():
-                result.setdefault(row["workout_external_id"], set()).add(
-                    row["exercise_title"]
-                )
+                wid = row["workout_external_id"]
+                src = row.get("source")
+                result.setdefault(wid, set()).add(row["exercise_title"])
+                if src:
+                    result.setdefault((src, wid), set()).add(row["exercise_title"])
             return result
 
     def workouts(self, now):
@@ -1098,8 +1208,8 @@ def deliver(state, api, store, now, zone):
     sent = 0
     unresolved = 0
     # An urgent answer goes out first, whatever the hour and however many are waiting.
-    queue = sorted(state["outbox"].values(), key=lambda e: not e.get("urgent"))
-    for e in queue:
+    queue = sorted(state["outbox"].items(), key=lambda x: not x[1].get("urgent"))
+    for key, e in queue:
         if e["status"] in ("sent", "combined"):
             continue
         # Stale unanswered prompts should never be delivered days later after an outage.
@@ -1175,6 +1285,21 @@ def deliver(state, api, store, now, zone):
             attempted_at=now.isoformat(),
         )
         store.save(state)
+        if e["status"] == "expired":
+            continue
+        answered = next(
+            (
+                post["answered_in_app"]
+                for x in e.get("covers") or ()
+                if (post := state["outbox"].get("post:" + x))
+                and post.get("answered_in_app")
+            ),
+            None,
+        )
+        if answered:
+            release_catch_up(state, key, answered)
+            store.save(state)
+            continue
         try:
             message = api.send(e)
         except RuntimeError as exc:
@@ -1206,7 +1331,7 @@ def tick(store, api, now=None, dry_run=False):
     now = now or datetime.now(UTC)
     root = store.load()
     state = root.get(STATE_KEY)
-    if not state:
+    if not state or state["channel_id"] == APP_SCOPE:
         return {"status": "not_initialized"}
     if state["channel_id"] != api.channel or state["user_id"] != api.user:
         raise ValueError("discord_scope_mismatch")
@@ -1227,6 +1352,7 @@ def tick(store, api, now=None, dry_run=False):
     approval = approved(root)
     concerns = store.active_concerns()
     discover(state, rows, approval, now)
+    lift_prefixes = tuple(f"{src}:" for src in LIFT_SOURCES)
     hevy_ids = sorted(
         a.split(":", 1)[1]
         for s in state["sessions"].values()
@@ -1234,7 +1360,7 @@ def tick(store, api, now=None, dry_run=False):
         and s.get("kind") == "lift"
         and now - seen_at(s) <= PROMPT_WINDOW
         for a in s.get("aliases", [])
-        if a.startswith("hevy:")
+        if a.startswith(lift_prefixes)
     )
     titles = store.exercise_titles(hevy_ids) if concerns and hevy_ids else {}
     prompts(state, rows, approval, now, concerns, previous_approved(root), titles)

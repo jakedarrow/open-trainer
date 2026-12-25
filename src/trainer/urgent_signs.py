@@ -183,13 +183,21 @@ def _found(text):
         yield "today", "a pop and swelling"
 
 
-def urgent_signs(text):
-    """{level, signs} for the most urgent thing the athlete describes, or None."""
+def urgent_signs(text, pain_scores=None):
+    """{level, signs} for the most urgent thing the athlete describes, or None.
+
+    `pain_scores` are the app's pain sliders, {concern_id: 0-10}.
+    """
     found = list(dict.fromkeys(_found(text or "")))
+    if any(v is not None and v >= SEVERE_PAIN for v in (pain_scores or {}).values()):
+        found.append(("today", "severe pain"))
     if not found:
         return None
     level = min((lv for lv, _ in found), key=LEVELS.index)
-    return {"level": level, "signs": [label for lv, label in found if lv == level]}
+    return {
+        "level": level,
+        "signs": list(dict.fromkeys(label for lv, label in found if lv == level)),
+    }
 
 
 def urgent_message(urgent):

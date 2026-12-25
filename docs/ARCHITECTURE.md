@@ -28,7 +28,7 @@ hand directly over to `src/trainer/`. Edit the package, never a shim.
 
 | Entry point | Runs | What it does | Docs |
 |---|---|---|---|
-| `trainer.server:application` (`health_upload_server.py`) | Upload server (`render.yaml`), when the phone calls | `POST /v1/health/batches` imports an upload; `GET /v1/training/running-workouts` serves approved Watch runs | [DIRECT_HEALTH_UPLOAD](DIRECT_HEALTH_UPLOAD.md), [WATCH_RUNNING_WORKOUTS](WATCH_RUNNING_WORKOUTS.md) |
+| `trainer.server:application` (`health_upload_server.py`) | Upload server (`render.example.yaml`), when the phone calls | `POST /v1/health/batches` imports an upload; `GET /v1/status` checks connection; `GET /v1/training/week` and `GET /v1/training/running-workouts` serve the approved week and Watch runs; `GET /v1/checkins/pending`, `POST /v1/checkins/reply` and `POST /v1/bodyweight` power in-app check-ins; profile, lift tracker, run history, food log and metrics routes back the app's other screens (full list in GETTING_STARTED) | [DIRECT_HEALTH_UPLOAD](DIRECT_HEALTH_UPLOAD.md), [WATCH_RUNNING_WORKOUTS](WATCH_RUNNING_WORKOUTS.md), [GETTING_STARTED](GETTING_STARTED.md) |
 | `ingestion.yml` -> `trainer ingest` (`cloud_ingestion.py`) | Scheduled runner (or Actions fallback), cron `23 1,13 * * *` | Imports Hevy; checks a direct phone upload arrived in the last 48 h | [CLOUD_INGESTION](CLOUD_INGESTION.md) |
 | `workout-reviews.yml` -> `trainer checkins` (`scripts/run_workout_reviews.py`) | Scheduled runner (or Actions fallback), cron `*/30 * * * *` | Refreshes Hevy, then check-ins, sync alerts, the weigh-in prompt, the evening food-log reminder in `#nutrition` and primary-runner fallback alerts | [POST_WORKOUT_REVIEWS](POST_WORKOUT_REVIEWS.md), [SYNC_ALERTS](SYNC_ALERTS.md), [BODYWEIGHT](BODYWEIGHT.md) |
 | `trainer pi-recently-ran JOB` (`scripts/pi_recently_ran.py`) | Actions fallback, first step of both scheduled workflows | Exits 0 (skip) when the primary runner completed JOB within its window; any other result means run | [SYNC_ALERTS](SYNC_ALERTS.md#the-pi-and-github-fallback) |
@@ -46,7 +46,7 @@ Smaller approval-gated and maintenance commands: `trainer strategy`
 ([NUTRITION](NUTRITION.md)), `trainer sync-alerts`, `trainer discord`,
 `trainer replies` ([POST_WORKOUT_REVIEWS](POST_WORKOUT_REVIEWS.md)),
 `trainer import-feedback`, `trainer check-hevy-names`,
-`trainer backfill-bot-state`, and `trainer migrate`
+`trainer backfill-bot-state`, `trainer pair`, and `trainer migrate`
 ([DATABASE](DATABASE.md)). Every module in `src/trainer/` is reachable from
 these entry points; `tests/test_architecture_doc.py` fails on any orphan.
 
