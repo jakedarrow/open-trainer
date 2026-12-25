@@ -30,7 +30,7 @@ def run(store, args, now):
         raise ReplyError("not_initialized")
     book = records(state)
     if args.command == "list":
-        return checkin_replies.open_replies(state[STATE_KEY], book, args.limit)
+        return checkin_replies.open_replies(state[STATE_KEY], book, now, args.limit)
     result = {}
 
     def change(review):
@@ -39,7 +39,7 @@ def run(store, args, now):
                 review, book, args.message_id, args.outcome, args.note, now
             )
         else:
-            done = checkin_replies.reopen(review, args.message_id)
+            done = checkin_replies.reopen(review, args.message_id, now)
         result.update(done)
 
     store.save_locked(change)

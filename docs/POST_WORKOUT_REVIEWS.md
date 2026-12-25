@@ -181,7 +181,7 @@ Every saved reply stays open until a coaching session closes it.
 ```
 trainer replies list
 trainer replies close ID [ID ...] --outcome nothing_needed
-trainer replies close ID --outcome plan_changed --note "Swapped dips for push-ups"
+trainer replies close ID --outcome plan_changed --note "Moved rows to Friday"
 trainer replies reopen ID
 ```
 
