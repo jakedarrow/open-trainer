@@ -45,11 +45,33 @@ class MergeChangesTests(unittest.TestCase):
 
     def test_writer_wins_a_conflict_but_a_deletion_never_beats_a_change(self):
         base = {"status": "pending", "old": 1, "gone": 1}
-        current = {"status": "expired", "old": 2, "gone": 1, "answered_in_app": "app:x"}
+        current = {"status": "expired", "old": 2, "gone": 1}
         value = {"status": "attempted"}
         self.assertEqual(
-            merge_changes(base, current, value),
-            {"status": "attempted", "old": 2, "answered_in_app": "app:x"},
+            merge_changes(base, current, value), {"status": "attempted", "old": 2}
+        )
+
+    def test_app_answer_beats_a_pending_or_attempted_entry_and_updates_it(self):
+        for status in ("pending", "attempted"):
+            with self.subTest(status=status):
+                current = {"status": "expired", "answered_in_app": "app:x"}
+                value = {"status": status, "attempted_at": "t"}
+                self.assertEqual(
+                    merge_changes({"status": "pending"}, current, value),
+                    {
+                        "status": "expired",
+                        "attempted_at": "t",
+                        "answered_in_app": "app:x",
+                    },
+                )
+                self.assertEqual(value["status"], "expired")
+
+    def test_a_sent_entry_stays_sent_with_the_app_answer(self):
+        current = {"status": "expired", "answered_in_app": "app:x"}
+        value = {"status": "sent", "message_id": "9001"}
+        self.assertEqual(
+            merge_changes({"status": "pending"}, current, value),
+            {"status": "sent", "message_id": "9001", "answered_in_app": "app:x"},
         )
 
     def test_lists_append_what_others_added(self):
@@ -93,7 +115,16 @@ class AppJobStoreTests(PostgresCase):
                     "feedback": [],
                 }
             },
-            "outbox": {"post:s1": {"status": "pending", "kind": "post"}},
+            "outbox": {
+                "post:s1": {
+                    "status": "pending",
+                    "kind": "post",
+                    "phase": "post",
+                    "session_id": "s1",
+                    "proactive": True,
+                    "content": "How did it go?",
+                }
+            },
         },
         bodyweight.KEY: bodyweight.new_state(NOW - timedelta(days=3), "c1", "u1", "5"),
         food_log_reminder.KEY: food_log_reminder.new_state(
@@ -155,6 +186,97 @@ class AppJobStoreTests(PostgresCase):
         )
         self.assertEqual(saved["outbox"]["reminder:2026-12-20"]["status"], "sent")
         self.assertEqual(saved["outbox"][f"reminder:{DAY}"]["status"], "expired")
+
+    def weigh_in(self, client_id, day):
+        return mobile_api.record_bodyweight(
+            self.db,
+            "t",
+            json.dumps(
+                {"client_id": client_id, "weight": 180, "unit": "lb", "local_date": day}
+            ).encode(),
+            now=NOW,
+        )
+
+    def reply(self, client_id="reply-0001"):
+        return mobile_api.record_checkin_reply(
+            self.db,
+            "t",
+            json.dumps(
+                {
+                    "client_id": client_id,
+                    "session_id": "s1",
+                    "phase": "post",
+                    "effort_0_10": 6,
+                }
+            ).encode(),
+            now=NOW,
+        )
+
+    def test_reminder_answered_in_app_before_the_claim_is_not_sent(self):
+        store = food_log_reminder.ReminderStore(self.db, "t")
+        state = store.load()[food_log_reminder.KEY]
+        self.note("note-0001")
+        state["outbox"][f"reminder:{DAY}"] = self.outbox_event("rD")
+        api = SendDuring(lambda: None)
+        bodyweight.deliver(
+            state, api, store.save, NOW, "UTC", window_open=True, history_after="1"
+        )
+        self.assertEqual(api.sent, [])
+        entry = self.state()[food_log_reminder.KEY]["outbox"][f"reminder:{DAY}"]
+        self.assertEqual(entry["status"], "expired")
+        self.assertEqual(entry["answered_in_app"], "app:note-0001")
+
+    def test_weigh_in_prompt_answered_in_app_before_the_claim_is_not_sent(self):
+        store = bodyweight.BodyweightStore(self.db, "t")
+        state = store.load()[bodyweight.KEY]
+        state["outbox"][f"prompt:{DAY}"] = self.outbox_event("pD")
+        store.save(state)
+        self.weigh_in("weigh-0001", DAY)
+        api = SendDuring(lambda: None)
+        bodyweight.deliver(state, api, store.save, NOW, "UTC", window_open=True)
+        self.assertEqual(api.sent, [])
+        entry = self.state()[bodyweight.KEY]["outbox"][f"prompt:{DAY}"]
+        self.assertEqual(entry["status"], "expired")
+        self.assertEqual(entry["answered_in_app"], "app:weigh-0001")
+
+    def test_weigh_in_prompt_sent_before_the_app_answer_stays_sent(self):
+        store = bodyweight.BodyweightStore(self.db, "t")
+        state = store.load()[bodyweight.KEY]
+        state["outbox"][f"prompt:{DAY}"] = self.outbox_event("pD")
+        api = SendDuring(lambda: self.weigh_in("weigh-0001", DAY))
+        bodyweight.deliver(state, api, store.save, NOW, "UTC", window_open=True)
+        self.assertEqual(len(api.sent), 1)
+        saved = self.state()[bodyweight.KEY]
+        self.assertEqual(saved["outbox"][f"prompt:{DAY}"]["status"], "sent")
+        self.assertEqual(saved["outbox"][f"prompt:{DAY}"]["message_id"], "9001")
+        self.assertEqual(saved["entries"][DAY]["message_id"], "app:weigh-0001")
+
+    def test_checkin_answered_in_app_before_the_claim_is_not_sent(self):
+        store = post_workout_review.ReviewStore(self.db, "t")
+        state = store.load()[post_workout_review.STATE_KEY]
+        self.reply()
+        api = SendDuring(lambda: None)
+        post_workout_review.deliver(state, api, store, NOW, "UTC")
+        self.assertEqual(api.sent, [])
+        saved = self.state()[post_workout_review.STATE_KEY]
+        self.assertEqual(saved["outbox"]["post:s1"]["status"], "expired")
+        self.assertEqual(
+            saved["outbox"]["post:s1"]["answered_in_app"], "app:reply-0001"
+        )
+
+    def test_checkin_sent_before_the_app_answer_stays_sent(self):
+        store = post_workout_review.ReviewStore(self.db, "t")
+        state = store.load()[post_workout_review.STATE_KEY]
+        api = SendDuring(self.reply)
+        post_workout_review.deliver(state, api, store, NOW, "UTC")
+        self.assertEqual(len(api.sent), 1)
+        saved = self.state()[post_workout_review.STATE_KEY]
+        self.assertEqual(saved["outbox"]["post:s1"]["status"], "sent")
+        self.assertEqual(saved["outbox"]["post:s1"]["message_id"], "9001")
+        self.assertEqual(
+            [f["message_id"] for f in saved["sessions"]["s1"]["feedback"]],
+            ["app:reply-0001"],
+        )
 
     def test_parsed_note_never_returns_to_pending(self):
         self.note("note-0001")

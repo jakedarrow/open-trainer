@@ -1131,6 +1131,8 @@ def deliver(state, api, store, now, zone):
             attempted_at=now.isoformat(),
         )
         store.save(state)
+        if e["status"] == "expired":
+            continue
         try:
             message = api.send(e)
         except RuntimeError as exc:
