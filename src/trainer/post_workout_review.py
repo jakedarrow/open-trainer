@@ -1,5 +1,6 @@
 """Durable, athlete-scoped Discord check-ins. No autonomous plan changes."""
 
+import copy
 import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -1005,13 +1006,17 @@ def catch_up_reply(state, target, msg, now):
 class ReviewStore:
     def __init__(self, db, athlete):
         self.db, self.athlete = db, athlete
+        self.loaded = None
 
     def load(self):
-        return StateStore(self.db, self.athlete).review_root()
+        root = StateStore(self.db, self.athlete).review_root()
+        self.loaded = copy.deepcopy(root.get(STATE_KEY))
+        return root
 
     def save(self, state):
-        # Change only our key; leave concurrently edited approvals and other state intact.
-        StateStore(self.db, self.athlete).save(STATE_KEY, state)
+        # Only this key changes, and what others wrote to it since load is kept.
+        StateStore(self.db, self.athlete).save_merged(STATE_KEY, self.loaded, state)
+        self.loaded = copy.deepcopy(state)
 
     def active_concerns(self):
         """Active concerns from the injury phase tracker (not injury_signal rows)."""
