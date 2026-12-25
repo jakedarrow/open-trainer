@@ -20,7 +20,8 @@ top-level keys live code reads or writes (docs/ARCHITECTURE.md explains each):
     injury_phases_v1                     injury_phases
     post_workout_review_v1               post_workout_review        discord_checkins (outbox), feedback_routing
                                                                     (plain_feedback), scripts/discord_history,
-                                                                    scripts/import_unthreaded_feedback
+                                                                    scripts/import_unthreaded_feedback,
+                                                                    checkin_replies (`handled` on replies)
     sync_alerts_v1                       sync_alerts
     pi_fallback_v1                       job_heartbeat              Pi/GitHub takeover messages
     bodyweight_v1                        bodyweight

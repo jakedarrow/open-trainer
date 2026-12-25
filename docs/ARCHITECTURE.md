@@ -44,6 +44,7 @@ Smaller approval-gated and maintenance commands: `trainer strategy`
 ([EXERCISE_SELECTION](EXERCISE_SELECTION.md)), `trainer injury`
 ([INJURY_PHASES](INJURY_PHASES.md)), `trainer food`
 ([NUTRITION](NUTRITION.md)), `trainer sync-alerts`, `trainer discord`,
+`trainer replies` ([POST_WORKOUT_REVIEWS](POST_WORKOUT_REVIEWS.md)),
 `trainer import-feedback`, `trainer check-hevy-names`,
 `trainer backfill-bot-state`, and `trainer migrate`
 ([DATABASE](DATABASE.md)). Every module in `src/trainer/` is reachable from
