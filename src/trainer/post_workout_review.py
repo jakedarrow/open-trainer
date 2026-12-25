@@ -833,6 +833,16 @@ def combine_catch_up(state, now, gaps=()):
     already sent or dropped, each is asked on its own instead.
     """
     outbox = state["outbox"]
+    for key, e in outbox.items():
+        if key.startswith("catchup:") and e.get("status") in (
+            "sent",
+            "attempted",
+            "uncertain",
+        ):
+            for sid in e.get("covers") or ():
+                post = outbox.get("post:" + sid)
+                if post and post.get("status") == "pending":
+                    post.update(status="combined", combined_into=key)
     waiting = [
         (k, e)
         for k, e in outbox.items()
@@ -1007,7 +1017,13 @@ def catch_up_reply(state, target, msg, now):
     default = asked or newest
     if answered_in_app(default):
         asked = default = None
-    efforts = catch_up_efforts(msg["content"], sessions, default)
+    covered = [state["sessions"][x] for x in target["covers"] if x in state["sessions"]]
+    unanswered = {s["id"] for s in sessions}
+    efforts = {
+        sid: effort
+        for sid, effort in catch_up_efforts(msg["content"], covered, default).items()
+        if sid in unanswered
+    }
     for s in sessions:
         entry = {
             **extract_feedback(msg["content"], allow_bare_effort=False),

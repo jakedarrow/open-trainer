@@ -490,12 +490,12 @@ class CatchUpAnsweredInAppTests(PostgresCase):
     def review(self):
         return StateStore(self.db, "t").state()[post_workout_review.STATE_KEY]
 
-    def discord_reply(self, parent):
+    def discord_reply(self, parent, content="Effort 5, felt fine"):
         store, state = self.job()
         message = {
             "id": "777",
             "author": {"id": "u1"},
-            "content": "Effort 5, felt fine",
+            "content": content,
             "message_reference": {"message_id": parent},
         }
         post_workout_review.consume_replies(state, [message], NOW)
@@ -555,6 +555,26 @@ class CatchUpAnsweredInAppTests(PostgresCase):
         self.discord_reply("9001")
         self.assertEqual(self.feedback_ids("s1"), ["app:reply-s1-01"])
         self.assertEqual(self.feedback_ids("s2"), ["777"])
+
+    def test_effort_naming_a_workout_answered_in_app_is_not_moved_to_another(self):
+        self.combine()
+        self.assertEqual(len(self.deliver()), 1)
+        self.reply("s1")
+        self.discord_reply("9001", "Monday run was effort 7. Monday lift effort 5.")
+        [entry] = self.review()["sessions"]["s2"]["feedback"]
+        self.assertEqual(entry["effort_0_10"], 5)
+        self.assertEqual(self.feedback_ids("s1"), ["app:reply-s1-01"])
+
+    def test_workouts_of_a_sent_catch_up_released_in_a_race_are_not_asked_again(self):
+        key = self.combine()
+        self.assertEqual(len(self.deliver()), 1)
+        store, state = self.job()
+        state["outbox"]["post:s1"]["status"] = "pending"
+        state["outbox"]["post:s1"].pop("combined_into", None)
+        store.save(state)
+        self.assertEqual(self.deliver(), [])
+        post = self.review()["outbox"]["post:s1"]
+        self.assertEqual((post["status"], post["combined_into"]), ("combined", key))
 
     def test_catch_up_reply_after_the_asked_workout_was_answered_in_app(self):
         key = self.combine()
