@@ -14,6 +14,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import re
 import tempfile
 from urllib.parse import parse_qs
 from uuid import UUID
@@ -24,11 +25,13 @@ from trainer.cloud_ingestion import ExportError, validate_exports
 from trainer.db import Database, SyncRunRepository
 from trainer.sync_service import SyncService
 from trainer.running_workout_delivery import read_running_workouts
-from trainer import migrate, mobile_api, settings
+from trainer import garmin_workouts, migrate, mobile_api, settings
 
 logging.getLogger("sync_service").disabled = True
 
 MAX_BODY = 16 * 1024 * 1024
+GARMIN_LIST = "/v1/garmin/workouts"
+GARMIN_FILE = re.compile(r"/v1/garmin/workouts/([0-9a-fA-F-]{36})\.fit")
 FILES = frozenset(
     (
         "daily_workouts.csv",
@@ -209,6 +212,7 @@ def create_app(db=None, token_hash=None, athlete=None):
         sync_error = None
         try:
             path, method = environ.get("PATH_INFO"), environ.get("REQUEST_METHOD")
+            garmin_file = GARMIN_FILE.fullmatch(path or "") if method == "GET" else None
             if path == "/healthz" and method == "GET":
                 pass
             elif path == "/readyz" and method == "GET":
@@ -220,7 +224,7 @@ def create_app(db=None, token_hash=None, athlete=None):
                 _ = athlete or upload_athlete()
                 database = database or Database(os.environ["DATABASE_URL"])
                 migrate.check(database)
-            elif (path, method) not in {
+            elif not garmin_file and (path, method) not in {
                 ("/v1/status", "GET"),
                 ("/v1/health/batches", "POST"),
                 ("/v1/training/running-workouts", "GET"),
@@ -236,6 +240,7 @@ def create_app(db=None, token_hash=None, athlete=None):
                 ("/v1/nutrition/today", "GET"),
                 ("/v1/nutrition/log", "POST"),
                 ("/v1/metrics/overview", "GET"),
+                (GARMIN_LIST, "GET"),
             }:
                 raise UploadError(404, "not_found")
             else:
@@ -246,19 +251,33 @@ def create_app(db=None, token_hash=None, athlete=None):
                     raise UploadError(503, "upload_unconfigured")
                 authorization = environ.get("HTTP_AUTHORIZATION", "")
                 scheme, _, token = authorization.partition(" ")
+                accepted = [expected]
+                if garmin_file or path == GARMIN_LIST:
+                    # A Garmin watch has its own token, good only for these two.
+                    own = garmin_workouts.watch_token(expected)
+                    accepted.append(hashlib.sha256(own.encode()).hexdigest())
+                given = hashlib.sha256(token.encode()).hexdigest()
                 if (
                     scheme != "Bearer"
                     or not token
-                    or not hmac.compare_digest(
-                        hashlib.sha256(token.encode()).hexdigest(), expected
-                    )
+                    or not any([hmac.compare_digest(given, one) for one in accepted])
                 ):
                     raise UploadError(401, "unauthorized")
                 if method == "GET":
                     database = database or Database(os.environ["DATABASE_URL"])
                     migrate.check(database)
                     target_athlete = athlete or upload_athlete()
-                    if path == "/v1/status":
+                    if garmin_file:
+                        payload = garmin_workouts.read_garmin_workout_file(
+                            database, target_athlete, garmin_file[1].lower()
+                        )
+                        if payload is None:
+                            raise UploadError(404, "not_found")
+                    elif path == GARMIN_LIST:
+                        payload = garmin_workouts.read_garmin_workouts(
+                            database, target_athlete
+                        )
+                    elif path == "/v1/status":
                         payload = mobile_api.read_status(database, target_athlete)
                     elif path == "/v1/training/week":
                         payload = mobile_api.read_approved_week(
@@ -386,9 +405,10 @@ def create_app(db=None, token_hash=None, athlete=None):
                 pass
         from http import HTTPStatus
 
-        encoded = json.dumps(payload).encode()
+        is_file = isinstance(payload, bytes)
+        encoded = payload if is_file else json.dumps(payload).encode()
         headers = [
-            ("Content-Type", "application/json"),
+            ("Content-Type", "application/fit" if is_file else "application/json"),
             ("Content-Length", str(len(encoded))),
             ("Cache-Control", "no-store"),
         ]

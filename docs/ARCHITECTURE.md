@@ -38,6 +38,7 @@ hand directly over to `src/trainer/`. Edit the package, never a shim.
 | `trainer publish` (`scripts/publish_training.py`) | Coaching session, after approval | Stages a program, writes Hevy, verifies Calendar readback, then commits and attaches Watch runs | [COACHING_PUBLICATION](COACHING_PUBLICATION.md) |
 | `trainer selfcheck` (`scripts/selfcheck.py`) | Before scheduled jobs | Verifies package imports, settings validation, and database schema compatibility | [DATABASE](DATABASE.md) |
 | Companion iPhone app | iPhone, on background refresh or open | Uploads recent Apple Health exports; fetches approved runs and schedules them on Apple Watch | [WATCH_RUNNING_WORKOUTS](WATCH_RUNNING_WORKOUTS.md) |
+| Garmin watch app | Garmin watch, when opened | Lists approved runs and opens the chosen one in Garmin's Run activity | [GARMIN_WORKOUTS](GARMIN_WORKOUTS.md) |
 
 Smaller approval-gated and maintenance commands: `trainer strategy`
 ([TRAINING_STRATEGY](TRAINING_STRATEGY.md)), `trainer environment`
