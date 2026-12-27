@@ -99,7 +99,7 @@ open-trainer/
 
 - **Core:** [Architecture](docs/ARCHITECTURE.md) · [Database Migrations](docs/DATABASE.md) · [Queries & Handoffs](docs/TRAINER_QUERIES.md)
 - **Coaching:** [Trainer Skills](docs/TRAINER_SKILLS.md) · [Progression](docs/PROGRESSION.md) · [Exercise Library](docs/EXERCISE_LIBRARY.md) · [Exercise Selection](docs/EXERCISE_SELECTION.md) · [Training Strategy](docs/TRAINING_STRATEGY.md) · [Injury Phases](docs/INJURY_PHASES.md)
-- **Integrations:** [Coaching Publication](docs/COACHING_PUBLICATION.md) · [Direct Apple Health Upload](docs/DIRECT_HEALTH_UPLOAD.md) · [Watch Running Workouts](docs/WATCH_RUNNING_WORKOUTS.md) · [Scheduled Ingestion](docs/CLOUD_INGESTION.md)
+- **Integrations:** [Coaching Publication](docs/COACHING_PUBLICATION.md) · [Direct Apple Health Upload](docs/DIRECT_HEALTH_UPLOAD.md) · [Watch Running Workouts](docs/WATCH_RUNNING_WORKOUTS.md) · [Garmin Workouts](docs/GARMIN_WORKOUTS.md) · [Scheduled Ingestion](docs/CLOUD_INGESTION.md)
 - **Daily loop:** [Post-Workout Reviews](docs/POST_WORKOUT_REVIEWS.md) · [Bodyweight & Reminders](docs/BODYWEIGHT.md) · [Protein & Food Log](docs/NUTRITION.md) · [Sync Alerts](docs/SYNC_ALERTS.md)
 
 ## Contributing & security

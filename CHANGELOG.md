@@ -2,6 +2,13 @@
 
 All notable changes to Open Trainer are documented here.
 
+## Unreleased
+
+- Approved runs can go to a Garmin watch: two new endpoints list upcoming runs and serve
+  each as a Garmin workout file. The watch gets its own token, which can only read runs.
+  See `docs/GARMIN_WORKOUTS.md`.
+- No database migrations.
+
 ## v0.1.7 — Shorter replies to urgent symptoms
 
 - The answers to urgent symptoms are one to three short sentences that sound like a
