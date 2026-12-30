@@ -234,6 +234,7 @@ def create_app(db=None, token_hash=None, athlete=None):
                 ("/v1/lifts/history", "GET"),
                 ("/v1/runs/history", "GET"),
                 ("/v1/nutrition/today", "GET"),
+                ("/v1/nutrition/reports", "GET"),
                 ("/v1/nutrition/log", "POST"),
                 ("/v1/metrics/overview", "GET"),
             }:
@@ -286,6 +287,13 @@ def create_app(db=None, token_hash=None, athlete=None):
                     elif path == "/v1/nutrition/today":
                         payload = mobile_api.read_nutrition_today(
                             database, target_athlete
+                        )
+                    elif path == "/v1/nutrition/reports":
+                        qs = parse_qs(environ.get("QUERY_STRING", ""))
+                        payload = mobile_api.read_nutrition_reports(
+                            database,
+                            target_athlete,
+                            limit=(qs.get("limit") or ["7"])[0],
                         )
                     elif path == "/v1/metrics/overview":
                         qs = parse_qs(environ.get("QUERY_STRING", ""))

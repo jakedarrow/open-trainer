@@ -632,6 +632,20 @@ class RealStateStoreTests(unittest.TestCase):
             nutrition.log_items(c, "alex", unknown)
         self.assertEqual(len(self.state["food_log"]), 1)
 
+    def test_app_note_typed_in_the_morning_can_be_logged_for_yesterday(self):
+        self.record_everything()
+        spec = {
+            "local_date": "2026-12-19",
+            "discord_message_id": "app:ios-food-note-0001",
+            "words": NOTE_TEXT,
+            "items": [{"item": "chicken bowl", "nutrients": {"protein_g": 45}}],
+        }
+        with self.db.get_cursor() as c:
+            self.assertEqual(nutrition.log_items(c, "alex", spec)["status"], "logged")
+        self.assertEqual(str(self.state["food_log"][0]["local_date"]), "2026-12-19")
+        reminder = self.state["bot_state"][food_log_reminder.KEY]
+        self.assertEqual(nutrition.unlogged_app_notes(reminder), [])
+
     def test_discord_setup_adopts_state_the_app_created(self):
         item, _, _ = self.record_everything()
         root = copy.deepcopy(self.state["bot_state"])
