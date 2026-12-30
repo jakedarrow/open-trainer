@@ -635,16 +635,17 @@ def log_items(c, athlete, spec):
 def _mark_app_note_parsed(c, athlete, entry):
     """Mark the app note being logged as parsed, in the caller's transaction.
 
-    False when there is no such note.
+    The note is found by ID, whatever day it was typed: food eaten yesterday is often
+    noted this morning. False when there is no such note.
     """
     from trainer import state_store
     from trainer.food_log_reminder import KEY
 
     reminder = state_store.lock_state(c, athlete, NutritionError).get(KEY) or {}
-    day_notes = (reminder.get("app_entries") or {}).get(str(entry["local_date"]))
     note = next(
         (
             n
+            for day_notes in (reminder.get("app_entries") or {}).values()
             for n in day_notes or ()
             if isinstance(n, dict)
             and n.get("message_id") == entry["discord_message_id"]

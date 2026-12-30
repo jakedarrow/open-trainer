@@ -45,6 +45,7 @@ The companion iOS app talks to `trainer.server:application` over HTTPS:
 - `GET /v1/exercises`, `POST /v1/lifts/workouts` & `GET /v1/lifts/history` — native lift tracker
 - `GET /v1/runs/history` — run history for the app's History screen
 - `GET /v1/nutrition/today` & `POST /v1/nutrition/log` — food notes and today's totals ([NUTRITION](NUTRITION.md))
+- `GET /v1/nutrition/reports` — the app's food report for each finished day
 - `GET /v1/metrics/overview` — the Metrics screen (same data as `trainer query metrics`)
 
 ### Option A: Render Free Tier

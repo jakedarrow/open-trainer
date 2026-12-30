@@ -17,6 +17,7 @@ from trainer import (
     coaching_publication,
     exercise_library,
     food_log_reminder,
+    food_report,
     nutrition,
     post_workout_review,
     running_workout_delivery,
@@ -121,6 +122,7 @@ def read_status(db, athlete):
             "watch_runs": True,
             "lifts": True,
             "nutrition": True,
+            "nutrition_reports": True,
             "runs_history": True,
             "metrics": True,
             "profile": True,
@@ -1981,6 +1983,24 @@ def read_nutrition_today(db, athlete, now=None):
         "blurbs": blurbs,
         "portions": portions,
     }
+
+
+def read_nutrition_reports(db, athlete, limit=7, now=None):
+    """Food reports for finished days, newest first (docs/NUTRITION.md)."""
+    try:
+        limit_val = max(1, min(food_report.MAX_REPORTS, int(limit)))
+    except (TypeError, ValueError):
+        raise MobileAPIError(422, "invalid_limit") from None
+    now = now or datetime.now(UTC)
+    with db.get_cursor() as cur:
+        zone_name = _athlete_zone(_fetch_athlete(cur, athlete))
+        today = now.astimezone(ZoneInfo(zone_name)).date()
+        bw_state = state_store.read_key(cur, athlete, bodyweight.KEY) or {}
+        goals = state_store.read_key(cur, athlete, "athlete_goals_v1") or {}
+        reports = food_report.read_reports(
+            cur, athlete, today, limit_val, bw_state, goals
+        )
+    return {"version": 1, "today": str(today), "reports": reports}
 
 
 def record_food_log(db, athlete, body, now=None):

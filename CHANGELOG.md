@@ -2,6 +2,14 @@
 
 All notable changes to Open Trainer are documented here.
 
+## Unreleased
+
+- The app can show a food report for each finished day: whether protein was on
+  target, how far off, what to add today and what was counted
+  (`GET /v1/nutrition/reports`).
+- A food note typed in the app in the morning can be logged for the day before.
+- No database migrations.
+
 ## v0.1.7 — Shorter replies to urgent symptoms
 
 - The answers to urgent symptoms are one to three short sentences that sound like a
